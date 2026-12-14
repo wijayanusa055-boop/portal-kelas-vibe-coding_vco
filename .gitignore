@@ -1,0 +1,14 @@
+# Apps Script local binding & auth
+.clasp.json
+.clasprc.json
+
+# Environment & secrets
+.env
+.env.*
+
+# Local tooling / preview
+node_modules/
+unslop/
+unslop-story/
+.DS_Store
+Thumbs.db

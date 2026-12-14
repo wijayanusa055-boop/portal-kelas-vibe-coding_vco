@@ -1,0 +1,1591 @@
+<script>
+// ===== BLOK: CORE (state, panggil, SWR, dedup, auto-drain, toast, util) =====
+const AppState = {
+  token: (function () { try { return sessionStorage.getItem('vbc_token') || ''; } catch (e) { return ''; } })(),
+  profil: null,
+  konfig: null,
+  jalur: [],
+  pengumuman: [],
+  materiTerbaru: [],
+  currentJalurId: '',
+  currentMateriId: '',
+  daftarMateri: [],
+  progressMap: {},
+  materiTerbuka: false
+};
+
+const $ = function (id) { return document.getElementById(id); };
+const esc = function (s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+};
+const rupiah = function (n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); };
+const tgl = function (iso) { if (!iso) return '—'; const d = new Date(iso); if (isNaN(d)) return '—'; return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }); };
+const waktu = function (iso) { if (!iso) return '—'; const d = new Date(iso); if (isNaN(d)) return '—'; return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB'; };
+
+// Cache SWR & deduplikasi RPC baca in-flight (Scale Turbo + GAS Instant UX)
+const _inflight = {};
+const _swr = {};
+let _writeEpoch = 0;
+let _jalurDetailCache = {};
+let _buktiCache = {};
+let _draining = false;
+const _READ_RPC_RE = /^(konfigPublik|muatAwal|daftar|detail|progres|ambilGambarQr|adminBoot|adminRingkasan|adminDaftar|adminAmbil|adminBukti)/;
+
+function swrFresh_(key, ttlMs) { return !!(_swr[key] && (Date.now() - _swr[key]) < ttlMs); }
+function swrTouch_(key) { _swr[key] = Date.now(); }
+function swrInvalidate_(key) {
+  if (key) { delete _swr[key]; return; }
+  Object.keys(_swr).forEach(function (k) { delete _swr[k]; });
+}
+
+let _loading = 0;
+function showLoading(on) {
+  _loading += on ? 1 : -1;
+  if (_loading < 0) _loading = 0;
+  const el = $('loading-overlay');
+  if (el) el.hidden = _loading === 0;
+}
+
+function toast(pesan, tipe) {
+  const root = $('toast-root');
+  if (!root) return;
+  const el = document.createElement('div');
+  el.className = 'toast' + (tipe ? ' ' + tipe : '');
+  el.textContent = pesan;
+  root.appendChild(el);
+  setTimeout(function () { el.remove(); }, 4000);
+}
+
+/** Drain antrean WA/Email di latar belakang tanpa spinner saat server mengembalikan nq > 0. */
+function jadwalDrainNotif_() {
+  if (_draining) return;
+  _draining = true;
+  setTimeout(function () {
+    try {
+      const runner = google.script.run
+        .withSuccessHandler(function () {
+          _draining = false;
+          const sec = $('sec-admin-verifikasi');
+          if (sec && sec.classList && sec.classList.contains('active') && AppState.token) {
+            muatAdminVerifikasi({ silent: true, paksa: true });
+          }
+        })
+        .withFailureHandler(function () { _draining = false; });
+      if (typeof runner.drainAntrianNotif === 'function') runner.drainAntrianNotif();
+      else _draining = false;
+    } catch (e) { _draining = false; }
+  }, 80);
+}
+
+/**
+ * Pembungkus seragam semua panggilan server: format {ok,data,pesan,ms,nq}.
+ * Mendukung opts.silent (tanpa overlay spinner), deduplikasi RPC baca in-flight,
+ * dan auto-drain latar belakang saat ada antrean notifikasi (nq > 0).
+ */
+function panggil(nama, args, onOk, onErr, opts) {
+  opts = opts || {};
+  const silent = !!opts.silent;
+  const isRead = _READ_RPC_RE.test(nama);
+  if (!isRead) _writeEpoch++;
+
+  const dedupKey = isRead ? (_writeEpoch + '|' + nama + '|' + JSON.stringify(args || [])) : '';
+  if (dedupKey && _inflight[dedupKey]) {
+    _inflight[dedupKey].cbs.push({ onOk: onOk, onErr: onErr, silent: silent });
+    if (!silent) showLoading(true);
+    return;
+  }
+
+  const entry = { cbs: [{ onOk: onOk, onErr: onErr, silent: silent }] };
+  if (dedupKey) _inflight[dedupKey] = entry;
+  if (!silent) showLoading(true);
+
+  google.script.run
+    .withSuccessHandler(function (res) {
+      if (dedupKey) delete _inflight[dedupKey];
+      if (res && res.ok && res.nq > 0) jadwalDrainNotif_();
+      let errToastShown = false;
+      entry.cbs.forEach(function (cb) {
+        if (!cb.silent) showLoading(false);
+        if (res && res.ok) {
+          if (cb.onOk) cb.onOk(res.data, res.pesan, res);
+        } else {
+          if (!errToastShown && !cb.silent) {
+            toast((res && res.pesan) || 'Terjadi kesalahan sistem.', 'err');
+            errToastShown = true;
+          }
+          if (cb.onErr) cb.onErr(res);
+        }
+      });
+    })
+    .withFailureHandler(function (err) {
+      if (dedupKey) delete _inflight[dedupKey];
+      let errToastShown = false;
+      entry.cbs.forEach(function (cb) {
+        if (!cb.silent) showLoading(false);
+        if (!errToastShown && !cb.silent) {
+          toast('Koneksi server gagal: ' + (err && err.message ? err.message : err), 'err');
+          errToastShown = true;
+        }
+        if (cb.onErr) cb.onErr(err);
+      });
+    })[nama].apply(null, args || []);
+}
+function panggilP(nama, args, opts) {
+  return new Promise(function (resolve, reject) {
+    panggil(nama, args, function (data) { resolve(data); }, function (err) { reject(err); }, opts);
+  });
+}
+function debounce(fn, ms) { let t; return function () { clearTimeout(t); const a = arguments, self = this; t = setTimeout(function () { fn.apply(self, a); }, ms); }; }
+// ===== AKHIR BLOK: CORE =====
+
+
+// ===== BLOK: TEMA & NAVIGASI =====
+function initTheme() {
+  let saved = 'light';
+  try { saved = localStorage.getItem('vbc_theme') || 'light'; } catch (e) {}
+  document.documentElement.setAttribute('data-theme', saved);
+  const btn = $('btn-theme');
+  if (btn) btn.innerHTML = '<svg class="ic"><use href="#i-' + (saved === 'dark' ? 'sun' : 'moon') + '"/></svg>';
+}
+$('btn-theme')?.addEventListener('click', function () {
+  const cur = document.documentElement.getAttribute('data-theme') || 'light';
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  try { localStorage.setItem('vbc_theme', next); } catch (e) {}
+  $('btn-theme').innerHTML = '<svg class="ic"><use href="#i-' + (next === 'dark' ? 'sun' : 'moon') + '"/></svg>';
+});
+
+function setSidebarOpen(buka) {
+  const sb = $('sidebar'), bd = $('sidebar-backdrop'), btn = $('btn-open-sidebar');
+  if (!sb) return;
+  sb.classList.toggle('open', !!buka);
+  if (bd) bd.hidden = !buka;
+  if (btn) btn.setAttribute('aria-expanded', buka ? 'true' : 'false');
+}
+$('btn-open-sidebar')?.addEventListener('click', function () { setSidebarOpen(!$('sidebar')?.classList.contains('open')); });
+$('btn-close-sidebar')?.addEventListener('click', function () { setSidebarOpen(false); });
+$('sidebar-backdrop')?.addEventListener('click', function () { setSidebarOpen(false); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('sidebar')?.classList.contains('open')) setSidebarOpen(false); });
+
+function navigateTo(section, opts) {
+  opts = opts || {};
+  setSidebarOpen(false);
+  document.querySelectorAll('.app-section').forEach(function (s) { s.classList.remove('active'); });
+  const target = $('sec-' + section);
+  if (target) target.classList.add('active');
+  document.querySelectorAll('[data-nav]').forEach(function (b) { b.classList.toggle('active', b.dataset.nav === section); });
+  if (section === 'beranda') muatBeranda();
+  if (section === 'jalur') muatJalur();
+  if (section === 'materi' && !opts.skipLoad) muatMateriDefault();
+  if (section === 'pengumuman') muatPengumuman();
+  if (section === 'bayar') muatBayar();
+  if (section === 'admin-verifikasi') muatAdminVerifikasi();
+  if (section === 'admin-kode') muatAdminKode();
+  if (section === 'admin-pengguna') muatAdminPengguna();
+  if (section === 'admin-konten') muatAdminKonten();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+document.addEventListener('click', function (e) {
+  const b = e.target.closest('[data-nav]');
+  if (b) { e.preventDefault(); navigateTo(b.dataset.nav); }
+});
+// ===== AKHIR BLOK: TEMA & NAVIGASI =====
+
+
+// ===== BLOK: AUTH =====
+const BOOT_CACHE_KEY = 'vbc_boot_v1';
+const BOOT_CACHE_TTL_MS = 10 * 60 * 1000;
+
+function tokenEmail_(tok) {
+  return String(tok || '').split('|')[0].trim().toLowerCase();
+}
+
+function terapkanKonfigRingan_(data) {
+  if (!data) return;
+  AppState.konfig = Object.assign({}, AppState.konfig || {}, data);
+  if (data.nama) {
+    if ($('brand-name')) $('brand-name').textContent = data.nama;
+    if ($('topbar-brand-name')) $('topbar-brand-name').textContent = data.nama;
+    if ($('login-nama')) $('login-nama').textContent = data.nama;
+  }
+  if (data.qrNamaMerchant && $('bayar-merchant')) $('bayar-merchant').textContent = data.qrNamaMerchant;
+  if (data.catatanBayar && $('bayar-catatan')) $('bayar-catatan').textContent = data.catatanBayar;
+}
+
+function simpanBootCache_(d) {
+  try {
+    const email = tokenEmail_(AppState.token);
+    if (!email || !d) return;
+    localStorage.setItem(BOOT_CACHE_KEY, JSON.stringify({
+      ts: Date.now(),
+      email: email,
+      profil: d.profil || AppState.profil,
+      jalur: d.jalur || [],
+      pengumuman: d.pengumuman || [],
+      materiTerbaru: d.materiTerbaru || [],
+      ringkasan: d.ringkasan || null,
+      konfig: d.konfig || null
+    }));
+  } catch (e) {}
+}
+
+function bacaBootCache_(tok) {
+  try {
+    const email = tokenEmail_(tok);
+    if (!email) return null;
+    const raw = localStorage.getItem(BOOT_CACHE_KEY);
+    if (!raw || raw.charAt(0) !== '{') return null;
+    const snap = JSON.parse(raw);
+    if (!snap || snap.email !== email || !snap.profil) return null;
+    if ((Date.now() - Number(snap.ts || 0)) > BOOT_CACHE_TTL_MS) return null;
+    return snap;
+  } catch (e) { return null; }
+}
+
+function terapkanDataAwal_(d, dariCache) {
+  if (!d) return;
+  AppState.jalur = d.jalur || [];
+  AppState.pengumuman = d.pengumuman || [];
+  AppState.materiTerbaru = d.materiTerbaru || [];
+  if (d.konfig) terapkanKonfigRingan_(d.konfig);
+  isiRingkasan(d.ringkasan);
+  if (!dariCache) {
+    swrTouch_('beranda');
+    swrTouch_('jalur');
+    swrTouch_('pengumuman');
+    simpanBootCache_(d);
+  }
+}
+
+function resetSemuaCacheKlien_() {
+  swrInvalidate_();
+  _jalurDetailCache = {};
+  _buktiCache = {};
+  _qrCache = null;
+  _rowsPembayaranSemua = [];
+  _rowsPembayaran = [];
+  _ringkasanAdmin = null;
+  _waKonfigAdmin = null;
+  _rowsKodeSemua = [];
+  _rowsPenggunaSemua = [];
+  _rowsMateriAdmin = [];
+  _rowsPembayaranSaya = null;
+  AppState.jalur = [];
+  AppState.pengumuman = [];
+  AppState.materiTerbaru = [];
+  AppState.daftarMateri = [];
+  AppState.progressMap = {};
+  AppState.currentJalurId = '';
+  AppState.currentMateriId = '';
+  AppState.materiTerbuka = false;
+  try { localStorage.removeItem(BOOT_CACHE_KEY); } catch (e) {}
+  try { sessionStorage.removeItem('vbc_qr_v1'); } catch (e) {}
+}
+
+function initKonfig(lewatiTombol) {
+  panggil('konfigPublik', [], function (data) {
+    terapkanKonfigRingan_(data);
+    if (!lewatiTombol) renderTombolGoogle(data);
+  });
+}
+
+function salinTeksLogin(teks, btn) {
+  if (!teks) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(teks).then(function () {
+      toast('Disalin ke clipboard.', 'ok');
+      if (btn) { const lama = btn.textContent; btn.textContent = 'Tersalin'; setTimeout(function () { btn.textContent = lama; }, 1500); }
+    }).catch(function () { toast('Salin manual nilai di kotak kode.', 'err'); });
+  } else {
+    toast('Salin manual nilai di kotak kode.', 'err');
+  }
+}
+
+function isiBantuanLogin(cfg) {
+  const body = $('login-diag-body');
+  if (!body) return;
+  const redirectUri = (cfg && cfg.redirectUri) ? cfg.redirectUri : '';
+  const cid = (cfg && cfg.clientIdTerbaca) ? cfg.clientIdTerbaca : '(kosong)';
+  const secretStatus = (cfg && cfg.clientSecretAda) ? 'Tersimpan aman (Script Properties)' : 'Belum diisi';
+  body.innerHTML =
+    '<div><strong>Redirect URI (wajib terdaftar di Authorized redirect URIs):</strong>' +
+      (redirectUri ? '<button type="button" class="btn-copy-sm" id="btn-copy-redirect">Salin</button>' : '') +
+      '<br><code>' + esc(redirectUri || '(kosong — isi APP_URL di sheet Pengaturan)') + '</code></div>' +
+    (cfg && cfg.redirectUriDev
+      ? '<div style="margin-top:4px;color:var(--warning)">Catatan: URL berakhiran <code>/dev</code> adalah uji coba. Untuk produksi, isi <code>APP_URL</code> di sheet Pengaturan dengan URL <code>/exec</code>.</div>'
+      : '') +
+    '<div style="margin-top:6px"><strong>Client ID terpakai:</strong><br><code>' + esc(cid) + '</code></div>' +
+    '<div style="margin-top:6px"><strong>Client Secret:</strong> ' + esc(secretStatus) + '</div>' +
+    '<div style="margin-top:8px">Di Google Cloud Console → Credentials → OAuth client (Web application), tambahkan ' +
+    '<strong>Redirect URI</strong> di atas ke <em>Authorized redirect URIs</em> (tidak perlu mengisi ' +
+    '<em>Authorized JavaScript origins</em> / <code>googleusercontent.com</code>). Untuk verifikasi dari server, ' +
+    'jalankan fungsi <code>diagnosaLoginGoogle</code> di editor Apps Script.</div>';
+  const btnCopy = $('btn-copy-redirect');
+  if (btnCopy) btnCopy.addEventListener('click', function () { salinTeksLogin(redirectUri, btnCopy); });
+}
+
+function pesanKonfigLogin(judul, rincian, catatanBawah) {
+  return '<div class="form-hint err" style="text-align:left;width:100%">' +
+    '<strong>' + esc(judul) + '</strong>' +
+    (rincian ? '<div style="margin-top:6px">' + rincian + '</div>' : '') +
+    '<div style="margin-top:8px;font-size:13px;color:var(--muted)">' +
+    (catatanBawah || 'Perbaiki di Spreadsheet → sheet <code>Pengaturan</code>, lalu muat ulang halaman ini.') +
+    '</div></div>';
+}
+
+function renderTombolGoogle(cfg) {
+  const host = $('g-signin');
+  if (!host) return;
+  isiBantuanLogin(cfg);
+
+  if (cfg.clientIdError) {
+    host.innerHTML = pesanKonfigLogin('Client ID Google tidak valid',
+      esc(cfg.clientIdError) +
+      '<div style="margin-top:6px">Nilai terbaca: <code>' + esc(cfg.clientIdTerbaca) + '</code></div>' +
+      '<ul style="margin:6px 0 0 18px;padding:0">' +
+      '<li>Ambil nilai <strong>Client ID</strong>, bukan Client Secret.</li>' +
+      '<li>Tipe OAuth client harus <strong>Web application</strong>.</li>' +
+      '<li>Hapus spasi atau tanda kutip di dalam sel.</li></ul>');
+    return;
+  }
+  if (!cfg.clientId) {
+    host.innerHTML = pesanKonfigLogin('Login Google belum dikonfigurasi',
+      'Isi <code>GOOGLE_CLIENT_ID</code> di sheet <code>Pengaturan</code> dengan Client ID OAuth bertipe Web application.');
+    return;
+  }
+  if (!cfg.clientSecretAda) {
+    host.innerHTML = pesanKonfigLogin('Client Secret Google belum diisi',
+      'Salin <strong>Client secret</strong> (<code>GOCSPX-...</code>) dari Cloud Console → Credentials → OAuth client yang sama, ' +
+      'lalu tempel ke Apps Script <strong>Project Settings → Script Properties</strong> dengan nama <code>GOOGLE_CLIENT_SECRET</code> ' +
+      '(atau tempel sementara ke sheet <code>Pengaturan</code> baris <code>GOOGLE_CLIENT_SECRET</code> — sistem otomatis memindahkannya ke Script Properties).',
+      'Setelah diisi, muat ulang halaman ini.');
+    return;
+  }
+  if (!cfg.redirectUri || !cfg.googleAuthUrl) {
+    host.innerHTML = pesanKonfigLogin('URL Web App (APP_URL) belum tersedia',
+      'Deploy proyek sebagai Web App, salin URL <code>https://script.google.com/macros/s/.../exec</code>, ' +
+      'lalu tempel ke sheet <code>Pengaturan</code> baris <code>APP_URL</code> dan ke Cloud Console → <em>Authorized redirect URIs</em>.');
+    return;
+  }
+
+  host.innerHTML =
+    '<a class="btn-google" id="btn-google-login" href="' + esc(cfg.googleAuthUrl) + '" target="_top" rel="noopener">' +
+      '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27c3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10c5.35 0 9.25-3.67 9.25-9.09c0-1.15-.15-1.81-.15-1.81Z" fill="currentColor"></path></svg>' +
+      '<span>Masuk dengan Google</span>' +
+    '</a>';
+}
+
+function tampilErrorLogin(pesan) {
+  const el = $('login-error');
+  if (!el) return;
+  el.textContent = pesan || 'Login Google gagal. Silakan coba lagi.';
+  el.hidden = false;
+}
+
+function onGoogleCredential(resp) {
+  $('login-error').hidden = true;
+  panggil('verifikasiGoogle', [resp.credential], function (data) {
+    AppState.token = data.token;
+    try { sessionStorage.setItem('vbc_token', data.token); } catch (e) {}
+    masukSelesai(data.profil, data);
+  }, function (err) { tampilErrorLogin(err && err.pesan); });
+}
+
+function renderHeaderProfil_(profil) {
+  AppState.profil = profil;
+  if ($('user-nama')) $('user-nama').textContent = (profil.nama || 'Pengguna').split(' ')[0];
+  const av = $('user-avatar');
+  if (av) {
+    const inisial = esc(((profil.nama || profil.email || '?').trim().charAt(0) || '?').toUpperCase());
+    av.innerHTML = profil.foto ? '<img src="' + esc(profil.foto) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' + inisial : inisial;
+  }
+  const badge = $('user-peran');
+  if (badge) {
+    const mapPeran = { ADMIN: 'Admin', INSTRUKTUR: 'Instruktur', PESERTA: 'Peserta' };
+    badge.textContent = mapPeran[profil.peran] || profil.peran || '';
+    badge.className = 'badge badge-neutral';
+  }
+  renderAdminNav(profil.peran);
+}
+
+function masukSelesai(profil, data, opts) {
+  opts = opts || {};
+  $('section-login').hidden = true;
+  $('section-app').hidden = false;
+  renderHeaderProfil_(profil);
+  if (data && data.jalur) {
+    terapkanDataAwal_(data, !!opts.dariCache);
+    if (!opts.tanpaNav) navigateTo('beranda');
+    else { renderBeranda(); renderMateriTerbaru(); }
+  } else {
+    panggil('muatAwal', [AppState.token], function (d) {
+      if (d.profil) renderHeaderProfil_(d.profil);
+      terapkanDataAwal_(d, false);
+      navigateTo('beranda');
+    });
+  }
+}
+
+function isiRingkasan(r) {
+  if (!r) return;
+  if ($('chip-jalur')) $('chip-jalur').innerHTML = '<span class="mono summary-num">' + Number(r.jumlahJalur || 0) + '</span> jalur aktif';
+  if ($('chip-materi')) $('chip-materi').innerHTML = '<span class="mono summary-num">' + Number(r.jumlahMateriBaru || 0) + '</span> materi baru';
+}
+
+function renderAdminNav(peran) {
+  const slot = $('nav-admin-slot');
+  if (!slot) return;
+  let html = '';
+  if (peran === 'ADMIN') {
+    html += '<div class="nav-group-label">Panel admin</div>';
+    html += '<button type="button" class="nav-link" data-nav="admin-verifikasi"><svg class="ic"><use href="#i-shield"/></svg><span>Verifikasi pembayaran</span></button>';
+    html += '<button type="button" class="nav-link" data-nav="admin-kode"><svg class="ic"><use href="#i-ticket"/></svg><span>Kode redeem</span></button>';
+    html += '<button type="button" class="nav-link" data-nav="admin-pengguna"><svg class="ic"><use href="#i-user"/></svg><span>Pengguna</span></button>';
+  } else if (peran === 'INSTRUKTUR') {
+    html += '<div class="nav-group-label">Panel pengajar</div>';
+  }
+  if (peran === 'ADMIN' || peran === 'INSTRUKTUR') {
+    html += '<button type="button" class="nav-link" data-nav="admin-konten"><svg class="ic"><use href="#i-file"/></svg><span>Kelola konten</span></button>';
+  }
+  slot.innerHTML = html;
+}
+
+$('btn-keluar')?.addEventListener('click', function () {
+  const tokenLama = AppState.token;
+  try { sessionStorage.removeItem('vbc_token'); } catch (e) {}
+  AppState.token = '';
+  AppState.profil = null;
+  resetSemuaCacheKlien_();
+  $('section-app').hidden = true;
+  $('section-login').hidden = false;
+  $('login-error').hidden = true;
+  panggil('keluar', [tokenLama], function () { initKonfig(false); }, function () { initKonfig(false); }, { silent: true });
+});
+
+function boot() {
+  initTheme();
+  const oauth = window.__OAUTH_BOOT__ || {};
+  if (oauth.ok && oauth.token && oauth.profil) {
+    AppState.token = oauth.token;
+    try { sessionStorage.setItem('vbc_token', oauth.token); } catch (e) {}
+    masukSelesai(oauth.profil, null);
+    return;
+  }
+  if (AppState.token) {
+    const snap = bacaBootCache_(AppState.token);
+    if (snap && snap.profil) {
+      swrTouch_('beranda');
+      masukSelesai(snap.profil, snap, { dariCache: true });
+      panggil('muatAwal', [AppState.token], function (data) {
+        if (data.profil) renderHeaderProfil_(data.profil);
+        terapkanDataAwal_(data, false);
+        if ($('sec-beranda')?.classList.contains('active')) { renderBeranda(); renderMateriTerbaru(); }
+        if ($('sec-jalur')?.classList.contains('active')) renderGrid('grid-jalur-semua', AppState.jalur);
+        if ($('sec-pengumuman')?.classList.contains('active')) renderPengumuman(AppState.pengumuman);
+      }, function (err) {
+        if (err && err.ok === false) {
+          try { sessionStorage.removeItem('vbc_token'); } catch (e) {}
+          AppState.token = '';
+          AppState.profil = null;
+          resetSemuaCacheKlien_();
+          $('section-app').hidden = true;
+          $('section-login').hidden = false;
+          initKonfig(false);
+          if (oauth.error && !oauth.staleReload) tampilErrorLogin(oauth.error);
+        }
+      }, { silent: true });
+      return;
+    }
+    panggil('muatAwal', [AppState.token], function (data) {
+      masukSelesai(data.profil, data);
+    }, function () {
+      try { sessionStorage.removeItem('vbc_token'); } catch (e) {}
+      AppState.token = '';
+      resetSemuaCacheKlien_();
+      $('section-login').hidden = false;
+      initKonfig(false);
+      if (oauth.error && !oauth.staleReload) tampilErrorLogin(oauth.error);
+    });
+  } else {
+    $('section-login').hidden = false;
+    initKonfig(false);
+    if (oauth.error && !oauth.staleReload) tampilErrorLogin(oauth.error);
+  }
+}
+// ===== AKHIR BLOK: AUTH =====
+
+// ===== BLOK: BERANDA & JALUR =====
+function muatBeranda() {
+  renderBeranda();
+  renderMateriTerbaru();
+  if (AppState.token && !swrFresh_('beranda', 45000)) {
+    panggil('muatAwal', [AppState.token], function (d) {
+      if (d.profil) renderHeaderProfil_(d.profil);
+      terapkanDataAwal_(d, false);
+      renderBeranda();
+      renderMateriTerbaru();
+    }, null, { silent: true });
+  }
+}
+
+function muatJalur() {
+  if (AppState.jalur.length) renderGrid('grid-jalur-semua', AppState.jalur);
+  if (!swrFresh_('jalur', 45000) || !AppState.jalur.length) {
+    panggil('daftarJalur', [AppState.token], function (jalur) {
+      AppState.jalur = jalur;
+      swrTouch_('jalur');
+      renderGrid('grid-jalur-semua', jalur);
+    }, null, { silent: AppState.jalur.length > 0 });
+  }
+}
+
+function renderBeranda() {
+  const p = AppState.profil || {};
+  if ($('lbl-sapa')) $('lbl-sapa').textContent = 'Beranda';
+  if ($('lbl-sub-sapa')) {
+    const depan = (p.nama || '').trim().split(' ')[0];
+    $('lbl-sub-sapa').textContent = depan ? ('Ringkasan jalur aktif dan materi terbaru untuk ' + depan) : 'Ringkasan jalur aktif dan materi terbaru';
+  }
+  renderGrid('grid-jalur', AppState.jalur);
+}
+
+function thumbJalur(j) {
+  const ikon = '<svg class="ic"><use href="#i-book"/></svg>';
+  if (j.ThumbnailURL && /^https?:\/\//i.test(String(j.ThumbnailURL))) {
+    return '<div class="kartu-thumb">' + ikon + '<img src="' + esc(j.ThumbnailURL) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></div>';
+  }
+  return '<div class="kartu-thumb">' + ikon + '</div>';
+}
+
+function renderGrid(wrapperId, jalur) {
+  const wrap = $(wrapperId);
+  if (!wrap) return;
+  const count = $('text-jalur-count');
+  if (count) count.textContent = (jalur.length || 0) + ' jalur';
+  if (!jalur.length) { wrap.innerHTML = '<div class="panel"><p class="muted">Belum ada jalur yang tersedia.</p></div>'; return; }
+  wrap.innerHTML = jalur.map(function (j) {
+    const dimiliki = !!j.Dimiliki;
+    const badge = dimiliki
+      ? '<span class="badge badge-ok kartu-badge"><span class="status-dot" aria-hidden="true"></span>Sudah diakses</span>'
+      : '<span class="badge badge-neutral kartu-badge">Tersedia</span>';
+    const aksi = dimiliki
+      ? '<button type="button" class="btn btn-primary btn-block" data-buka-jalur="' + esc(j.JalurID) + '">Buka jalur</button>'
+      : '<button type="button" class="btn btn-secondary btn-block" data-lihat-jalur="' + esc(j.JalurID) + '">Lihat detail</button>';
+    return '<article class="kartu-jalur">' +
+      thumbJalur(j) +
+      '<div class="kartu-body">' + badge +
+      '<div class="kartu-title">' + esc(j.Nama) + '</div>' +
+      '<div class="kartu-desc">' + esc(j.DeskripsiSingkat || '') + '</div>' +
+      '<div class="kartu-meta"><span class="meta-info mono">' + (j.JumlahMateri || 0) + ' materi · ' + (j.DurasiMenit || 0) + ' mnt</span>' +
+      (j.Harga ? '<span class="meta-price mono">' + rupiah(j.Harga) + '</span>' : '') + '</div>' +
+      '<div class="kartu-actions">' + aksi + '</div></div></article>';
+  }).join('');
+}
+
+document.addEventListener('click', function (e) {
+  const buka = e.target.closest('[data-buka-jalur]');
+  if (buka) { bukaJalur(buka.dataset.bukaJalur, buka.dataset.bukaMateri || ''); return; }
+  const lihat = e.target.closest('[data-lihat-jalur]');
+  if (lihat) { bukaBayarUntuk(lihat.dataset.lihatJalur); }
+});
+
+function terapkanDetailJalur_(data, targetMateriId) {
+  AppState.daftarMateri = data.materi || [];
+  if (data.progres) {
+    AppState.progressMap = data.progres.selesaiIds || {};
+    terapkanProgresUI_(data.progres);
+  }
+  const target = (targetMateriId && AppState.daftarMateri.filter(function (m) { return m.MateriID === targetMateriId && !m.Terkunci; })[0])
+    || AppState.daftarMateri.filter(function (m) { return !m.Terkunci; })[0];
+  navigateTo('materi', { skipLoad: true });
+  if (target) {
+    pilihMateri(target.MateriID);
+  } else {
+    renderSilabus(null);
+    $('materi-judul').textContent = 'Jalur terkunci';
+    $('materi-deskripsi').textContent = 'Selesaikan pembayaran atau klaim kode untuk membuka materi.';
+  }
+}
+
+function bukaJalur(jalurId, targetMateriId) {
+  AppState.currentJalurId = jalurId;
+  AppState.materiTerbuka = true;
+  const cached = _jalurDetailCache[jalurId];
+  if (cached && (Date.now() - cached.ts) < 120000) {
+    terapkanDetailJalur_(cached.data, targetMateriId);
+    return;
+  }
+  panggil('detailJalur', [jalurId, AppState.token], function (data) {
+    _jalurDetailCache[jalurId] = { ts: Date.now(), data: data };
+    terapkanDetailJalur_(data, targetMateriId);
+  });
+}
+
+/** Render materi terbaru instan 0ms dari payload muatAwal (0 RPC tambahan). */
+function renderMateriTerbaru() {
+  const wrap = $('list-materi-terbaru');
+  if (!wrap) return;
+  const items = AppState.materiTerbaru || [];
+  const punya = AppState.jalur.some(function (j) { return j.Dimiliki; });
+  if (!punya || !items.length) {
+    wrap.innerHTML = '<div class="panel"><p class="muted">' +
+      (punya ? 'Belum ada materi pada jalur yang Anda miliki.' : 'Belum ada materi yang bisa diakses. Klaim kode redeem atau lakukan pembayaran untuk membuka jalur.') +
+      '</p></div>';
+    return;
+  }
+  wrap.innerHTML = items.map(function (x) {
+    return '<div class="item-terbaru"><div class="item-thumb"><svg class="ic"><use href="#i-play"/></svg></div>' +
+      '<div class="item-body"><div class="item-meta"><span class="badge badge-neutral">' + esc(x.NamaJalur || x.JalurID) + '</span><span class="meta-inline mono"><svg class="ic"><use href="#i-clock"/></svg>' + (x.DurasiMenit || 0) + ' mnt</span></div>' +
+      '<div class="item-title">' + esc(x.Judul) + '</div></div>' +
+      '<button type="button" class="btn btn-secondary" data-buka-jalur="' + esc(x.JalurID) + '" data-buka-materi="' + esc(x.MateriID || '') + '">Lanjut belajar <svg class="ic"><use href="#i-arrow-r"/></svg></button></div>';
+  }).join('');
+}
+function muatMateriTerbaru() { renderMateriTerbaru(); }
+// ===== AKHIR BLOK: BERANDA & JALUR =====
+
+
+// ===== BLOK: MATERI =====
+function muatMateriDefault() {
+  if (AppState.materiTerbuka && AppState.currentJalurId) { bukaJalur(AppState.currentJalurId, AppState.currentMateriId); return; }
+  const dimiliki = AppState.jalur.filter(function (j) { return j.Dimiliki; });
+  if (dimiliki.length) bukaJalur(dimiliki[0].JalurID);
+  else navigateTo('beranda');
+}
+
+function terapkanProgresUI_(p) {
+  if (!p) return;
+  if ($('progres-persen')) $('progres-persen').textContent = (p.persen || 0) + '%';
+  if ($('progres-teks')) $('progres-teks').textContent = (p.selesai || 0) + '/' + (p.total || 0) + ' pelajaran';
+  if ($('progres-bar')) $('progres-bar').style.transform = 'scaleX(' + (Math.max(0, Math.min(100, Number(p.persen || 0))) / 100) + ')';
+}
+
+function hitungProgresLokal_() {
+  const total = AppState.daftarMateri.length;
+  let selesai = 0;
+  AppState.daftarMateri.forEach(function (m) { if (AppState.progressMap[m.MateriID]) selesai++; });
+  return { total: total, selesai: selesai, persen: total ? Math.round(selesai / total * 100) : 0 };
+}
+
+function renderSilabus(aktifId) {
+  const list = $('list-silabus');
+  if (!list) return;
+  const d = AppState.daftarMateri;
+  $('silabus-jumlah').textContent = d.length + ' pelajaran';
+  list.innerHTML = d.map(function (m, i) {
+    const done = AppState.progressMap[m.MateriID];
+    const cls = done ? 'done' : (m.MateriID === aktifId ? 'current' : 'upcoming');
+    const icon = done ? '#i-check-circle' : (cls === 'current' ? '#i-play-circle' : '#i-circle');
+    const no = String(i + 1).padStart(2, '0');
+    return '<li class="' + cls + '" data-materi="' + esc(m.MateriID) + '"' + (m.Terkunci ? ' data-terkunci="1"' : '') + '>' +
+      '<svg class="ic"><use href="' + icon + '"/></svg>' +
+      '<span class="silabus-no mono">' + no + '</span>' +
+      '<span class="silabus-text">' + esc(m.Judul) + (m.Terkunci ? ' <span class="muted silabus-lock">(terkunci)</span>' : '') + '</span></li>';
+  }).join('');
+}
+
+$('list-silabus')?.addEventListener('click', function (e) {
+  const li = e.target.closest('li[data-materi]');
+  if (!li) return;
+  if (li.dataset.terkunci) { toast('Materi terkunci. Selesaikan pembayaran atau klaim kode.', 'err'); return; }
+  pilihMateri(li.dataset.materi);
+});
+
+function renderDetailMateri_(m) {
+  const materiId = m.MateriID;
+  const jalur = AppState.jalur.filter(function (x) { return x.JalurID === AppState.currentJalurId; })[0];
+  $('bc-jalur').textContent = jalur ? jalur.Nama : 'Jalur';
+  $('bc-materi').textContent = m.Judul;
+  $('progres-jalur').textContent = jalur ? jalur.Nama : '';
+  $('materi-judul').textContent = m.Judul;
+  $('materi-deskripsi').textContent = m.Deskripsi || 'Tidak ada deskripsi untuk modul ini.';
+  $('tab-deskripsi').textContent = m.Deskripsi || 'Tidak ada deskripsi untuk modul ini.';
+  const idxMod = AppState.daftarMateri.findIndex(function (x) { return x.MateriID === materiId; }) + 1;
+  $('materi-chips').innerHTML =
+    '<span class="badge badge-soft mono">Modul ' + String(idxMod).padStart(2, '0') + '</span>' +
+    (m.DurasiMenit ? '<span class="meta-inline mono"><svg class="ic"><use href="#i-clock"/></svg>' + m.DurasiMenit + ' mnt</span>' : '');
+  $('player-durasi').textContent = m.DurasiMenit ? m.DurasiMenit + ':00' : '';
+  renderPlayer(m);
+  renderBerkas();
+  terapkanProgresUI_(hitungProgresLokal_());
+  renderSilabus(materiId);
+}
+
+/** Pindah materi instan 0ms (0 RPC) menggunakan data silabus dari detailJalur. */
+function pilihMateri(materiId) {
+  AppState.currentMateriId = materiId;
+  const m = AppState.daftarMateri.filter(function (x) { return x.MateriID === materiId; })[0];
+  if (m && !m.Terkunci && (m.EmbedUrl || (m.Provider !== 'YouTube' && m.Provider !== 'Drive'))) {
+    renderDetailMateri_(m);
+    return;
+  }
+  panggil('detailMateri', [AppState.currentJalurId, materiId, AppState.token], function (data) {
+    renderDetailMateri_(data.materi);
+  });
+}
+
+function renderPlayer(m) {
+  const host = $('player-host');
+  const ph = $('btn-play-placeholder');
+  ph.style.display = 'none';
+  if (!m.EmbedUrl) {
+    ph.style.display = 'flex';
+    host.innerHTML = '';
+    return;
+  }
+  host.innerHTML = '<iframe src="' + esc(m.EmbedUrl) + '" allowfullscreen loading="lazy" title="' + esc(m.Judul) + '"></iframe>';
+}
+
+function renderBerkas() {
+  const files = AppState.daftarMateri.filter(function (m) { return m.Tipe !== 'Video' && m.Provider === 'Drive'; });
+  $('berkas-jumlah').textContent = files.length + ' berkas';
+  $('list-berkas').innerHTML = files.length ? files.map(function (f) {
+    const pdf = f.Tipe === 'PDF';
+    return '<div class="file-row"><span class="file-ic ' + (pdf ? 'pdf' : 'kode') + '"><svg class="ic"><use href="' + (pdf ? '#i-file' : '#i-code') + '"/></svg></span>' +
+      '<div class="file-meta"><div class="file-name">' + esc(f.Judul) + '</div><div class="file-sub">' + esc(f.Tipe || 'Berkas') + ' • materi pendukung</div></div>' +
+      '<div class="file-actions">' +
+      '<a class="btn btn-secondary" target="_blank" rel="noopener" href="https://drive.google.com/file/d/' + esc(f.SumberID) + '/preview"><svg class="ic"><use href="#i-eye"/></svg> Pratinjau</a>' +
+      '<a class="btn btn-primary" target="_blank" rel="noopener" href="https://drive.google.com/uc?export=download&id=' + esc(f.SumberID) + '"><svg class="ic"><use href="#i-download"/></svg> Unduh' + (pdf ? ' PDF' : '') + '</a>' +
+      '</div></div>';
+  }).join('') : '<p class="muted">Belum ada berkas pendukung untuk modul ini.</p>';
+}
+
+/** Optimistic UI: progres & silabus langsung terbarui 0ms, rollback otomatis jika server gagal. */
+$('btn-tandai-selesai')?.addEventListener('click', function () {
+  const id = AppState.currentMateriId;
+  if (!id) return;
+  const jId = AppState.currentJalurId;
+  const sudahAda = !!AppState.progressMap[id];
+  AppState.progressMap[id] = true;
+  const pLokal = hitungProgresLokal_();
+  terapkanProgresUI_(pLokal);
+  renderSilabus(id);
+  if (_jalurDetailCache[jId] && _jalurDetailCache[jId].data) {
+    _jalurDetailCache[jId].data.progres = Object.assign({}, pLokal, { selesaiIds: Object.assign({}, AppState.progressMap) });
+  }
+  swrInvalidate_('beranda');
+  toast(sudahAda ? 'Materi sudah ditandai selesai.' : 'Progres disimpan.', 'ok');
+  if (sudahAda) return;
+
+  panggil('tandaiSelesai', [AppState.token, id], function (d) {
+    if (d && typeof d.persen === 'number' && AppState.currentJalurId === jId) {
+      terapkanProgresUI_(d);
+    }
+  }, function (err) {
+    delete AppState.progressMap[id];
+    const pBalik = hitungProgresLokal_();
+    if (AppState.currentJalurId === jId) {
+      terapkanProgresUI_(pBalik);
+      renderSilabus(AppState.currentMateriId);
+    }
+    if (_jalurDetailCache[jId] && _jalurDetailCache[jId].data) {
+      _jalurDetailCache[jId].data.progres = Object.assign({}, pBalik, { selesaiIds: Object.assign({}, AppState.progressMap) });
+    }
+    toast((err && err.pesan) || 'Gagal menyimpan progres, silakan coba lagi.', 'err');
+  }, { silent: true });
+});
+
+$('btn-play-placeholder')?.addEventListener('click', function () {
+  toast('Pilih modul dari daftar di samping, atau buka salah satu jalur yang Anda miliki.');
+});
+
+$('btn-sebelumnya')?.addEventListener('click', function () { navMateri(-1); });
+$('btn-selanjutnya')?.addEventListener('click', function () { navMateri(1); });
+function navMateri(arah) {
+  const i = AppState.daftarMateri.findIndex(function (x) { return x.MateriID === AppState.currentMateriId; });
+  const berikut = AppState.daftarMateri[i + arah];
+  if (berikut && !berikut.Terkunci) pilihMateri(berikut.MateriID);
+}
+
+document.querySelectorAll('.tab').forEach(function (tab) {
+  tab.addEventListener('click', function () {
+    document.querySelectorAll('.tab').forEach(function (t) { t.classList.remove('active'); });
+    document.querySelectorAll('.tab-pane').forEach(function (p) { p.classList.remove('active'); });
+    tab.classList.add('active');
+    $('tab-' + tab.dataset.tab).classList.add('active');
+  });
+});
+// ===== AKHIR BLOK: MATERI =====
+
+
+// ===== BLOK: PENGUMUMAN =====
+function renderPengumuman(data) {
+  const wrap = $('list-pengumuman');
+  if (!wrap) return;
+  data = data || [];
+  wrap.innerHTML = data.length ? data.map(function (p) {
+    return '<div class="panel peng-item"><div class="peng-head"><strong>' + esc(p.Judul) + '</strong>' +
+      (p.Penting === 'YA' ? '<span class="badge badge-warn peng-penting">Penting</span>' : '') +
+      '<span class="muted">' + tgl(p.DibuatPada) + '</span></div><p class="muted" style="margin:0">' + esc(p.Isi) + '</p></div>';
+  }).join('') : '<div class="panel"><p class="muted">Belum ada pengumuman.</p></div>';
+}
+
+function muatPengumuman() {
+  if (AppState.pengumuman.length || swrFresh_('pengumuman', 60000)) {
+    renderPengumuman(AppState.pengumuman);
+  }
+  if (!swrFresh_('pengumuman', 60000)) {
+    panggil('daftarPengumuman', [AppState.token], function (data) {
+      AppState.pengumuman = data;
+      swrTouch_('pengumuman');
+      renderPengumuman(data);
+    }, null, { silent: AppState.pengumuman.length > 0 });
+  }
+}
+// ===== AKHIR BLOK: PENGUMUMAN =====
+
+// ===== BLOK: KLAIM & PEMBAYARAN =====
+$('form-klaim')?.addEventListener('submit', function (e) {
+  e.preventDefault();
+  const kode = $('in-kode').value;
+  const out = $('klaim-hasil');
+  out.hidden = false; out.className = 'form-hint'; out.textContent = 'Memproses…';
+  panggil('klaimKode', [AppState.token, kode], function (data, pesan) {
+    out.className = 'form-hint ok';
+    out.textContent = pesan + ' Jalur: ' + (data.namaJalur || data.jalurId);
+    $('in-kode').value = '';
+    _jalurDetailCache = {};
+    swrInvalidate_('beranda');
+    swrInvalidate_('jalur');
+    panggil('muatAwal', [AppState.token], function (d) {
+      terapkanDataAwal_(d, false);
+      renderGrid('grid-jalur', AppState.jalur);
+      renderGrid('grid-jalur-semua', AppState.jalur);
+      renderMateriTerbaru();
+    }, null, { silent: true });
+  }, function () { out.className = 'form-hint err'; });
+});
+
+function bukaBayarUntuk(jalurId) {
+  AppState.currentJalurId = jalurId;
+  navigateTo('bayar');
+}
+
+const QR_CACHE_KEY = 'vbc_qr_v1';
+const QR_CACHE_TTL_MS = 15 * 60 * 1000;
+let _qrCache = (function () {
+  try {
+    const raw = sessionStorage.getItem(QR_CACHE_KEY);
+    if (!raw || raw.charAt(0) !== '{') return null;
+    const obj = JSON.parse(raw);
+    if (obj && obj.src && (Date.now() - Number(obj.ts || 0)) < QR_CACHE_TTL_MS) return obj;
+  } catch (e) {}
+  return null;
+})();
+let _qrReqSeq = 0;
+let _rowsPembayaranSaya = null;
+
+function simpanQrCache_(obj) {
+  _qrCache = obj ? Object.assign({}, obj, { ts: Date.now() }) : null;
+  try {
+    if (_qrCache) sessionStorage.setItem(QR_CACHE_KEY, JSON.stringify(_qrCache));
+    else sessionStorage.removeItem(QR_CACHE_KEY);
+  } catch (e) {}
+}
+
+function tampilkanQrDenganFallback(sumberList, pesanGagal, reqId, meta) {
+  const img = $('img-qr');
+  const kosong = $('qr-kosong');
+  if (!img || !kosong) return;
+  const daftar = (sumberList || []).filter(Boolean);
+  if (!daftar.length) {
+    img.onload = null;
+    img.onerror = null;
+    img.hidden = true;
+    img.removeAttribute('src');
+    kosong.textContent = pesanGagal || 'Gambar QR belum dikonfigurasi admin.';
+    kosong.hidden = false;
+    return;
+  }
+  let idx = 0;
+  function cobaBerikut() {
+    if (reqId !== _qrReqSeq) return;
+    if (idx >= daftar.length) {
+      img.onload = null;
+      img.onerror = null;
+      img.hidden = true;
+      img.removeAttribute('src');
+      kosong.textContent = pesanGagal || 'Gambar QR gagal dimuat. Periksa pengaturan QR_FILE_ID atau hubungi admin.';
+      kosong.hidden = false;
+      return;
+    }
+    const url = daftar[idx++];
+    img.referrerPolicy = 'no-referrer';
+    img.onload = function () {
+      if (reqId !== _qrReqSeq) return;
+      if (img.naturalWidth > 0) {
+        img.hidden = false;
+        kosong.hidden = true;
+        simpanQrCache_({
+          src: url,
+          merchant: meta ? meta.merchant : undefined,
+          catatan: meta ? meta.catatan : undefined
+        });
+      } else {
+        cobaBerikut();
+      }
+    };
+    img.onerror = function () {
+      if (reqId !== _qrReqSeq) return;
+      cobaBerikut();
+    };
+    img.src = url;
+  }
+  cobaBerikut();
+}
+
+function muatGambarQr() {
+  const img = $('img-qr');
+  const kosong = $('qr-kosong');
+  if (!img || !kosong) return;
+  const reqId = ++_qrReqSeq;
+
+  if (_qrCache && _qrCache.src) {
+    if (_qrCache.merchant !== undefined) $('bayar-merchant').textContent = _qrCache.merchant;
+    if (_qrCache.catatan !== undefined) $('bayar-catatan').textContent = _qrCache.catatan;
+    if (img.getAttribute('src') === _qrCache.src && img.complete && img.naturalWidth > 0) {
+      img.hidden = false;
+      kosong.hidden = true;
+      return;
+    }
+    img.referrerPolicy = 'no-referrer';
+    img.onload = function () {
+      if (reqId !== _qrReqSeq) return;
+      img.hidden = false;
+      kosong.hidden = true;
+    };
+    img.onerror = function () {
+      if (reqId !== _qrReqSeq) return;
+      simpanQrCache_(null);
+      muatGambarQr();
+    };
+    img.src = _qrCache.src;
+    return;
+  }
+
+  img.hidden = true;
+  kosong.textContent = 'Memuat gambar QRIS…';
+  kosong.hidden = false;
+
+  panggil('ambilGambarQr', [], function (d) {
+    if (reqId !== _qrReqSeq) return;
+    if (d.merchant !== undefined) $('bayar-merchant').textContent = d.merchant;
+    if (d.catatan !== undefined) $('bayar-catatan').textContent = d.catatan;
+    const sumber = [];
+    if (d.dataUrl) sumber.push(d.dataUrl);
+    if (Array.isArray(d.fallbackUrls)) {
+      d.fallbackUrls.forEach(function (u) { if (u && sumber.indexOf(u) === -1) sumber.push(u); });
+    }
+    tampilkanQrDenganFallback(sumber, d.pesanInfo, reqId, {
+      merchant: d.merchant || '',
+      catatan: d.catatan || ''
+    });
+  }, function () {
+    if (reqId !== _qrReqSeq) return;
+    const fallback = (AppState.konfig && AppState.konfig.qrFileId)
+      ? [
+          'https://lh3.googleusercontent.com/d/' + encodeURIComponent(AppState.konfig.qrFileId) + '=w1000',
+          'https://drive.google.com/thumbnail?id=' + encodeURIComponent(AppState.konfig.qrFileId) + '&sz=w1000'
+        ]
+      : [];
+    tampilkanQrDenganFallback(fallback, 'Gambar QR gagal dimuat. Muat ulang halaman atau hubungi admin.', reqId, null);
+  }, { silent: true });
+}
+
+function terapkanBayarJalur_(jalur) {
+  let j = jalur.filter(function (x) { return x.JalurID === AppState.currentJalurId; })[0];
+  if (!j) j = jalur[0];
+  if (!j) { $('bayar-jalur-nama').textContent = 'Belum ada jalur'; return; }
+  AppState.currentJalurId = j.JalurID;
+  $('bayar-jalur-nama').textContent = j.Nama;
+  $('bayar-nominal').textContent = Number(j.Harga || 0).toLocaleString('id-ID');
+}
+
+function muatBayar() {
+  muatGambarQr();
+  const inWa = $('bf-nowa');
+  if (inWa && !inWa.value && AppState.profil && AppState.profil.noWa) {
+    inWa.value = AppState.profil.noWa;
+  }
+  if (AppState.jalur.length) {
+    terapkanBayarJalur_(AppState.jalur);
+    muatPembayaranSaya();
+    return;
+  }
+  panggil('daftarJalur', [AppState.token], function (jalur) {
+    AppState.jalur = jalur;
+    swrTouch_('jalur');
+    terapkanBayarJalur_(jalur);
+    muatPembayaranSaya();
+  });
+}
+
+function renderTabelPembayaranSaya_(rows) {
+  const badgeCls = { 'Menunggu': 'badge-warn', 'Terverifikasi': 'badge-ok', 'Ditolak': 'badge-danger' };
+  $('tbody-pembayaran-saya').innerHTML = rows.length ? rows.map(function (p) {
+    const j = AppState.jalur.filter(function (x) { return x.JalurID === p.JalurID; })[0];
+    const infoKode = (p.Status === 'Terverifikasi' && p.KodeRedeem)
+      ? '<div><code class="code-chip">' + esc(p.KodeRedeem) + '</code><button type="button" class="btn-copy-sm" data-salin-kode="' + esc(p.KodeRedeem) + '">Salin</button></div>'
+      : '';
+    const cat = p.CatatanAdmin ? '<div class="muted">' + esc(p.CatatanAdmin) + '</div>' : (infoKode ? '' : '<span class="muted">—</span>');
+    return '<tr><td class="mono nowrap">' + tgl(p.DibuatPada) + '</td><td>' + esc(j ? j.Nama : p.JalurID) + '</td><td class="mono nowrap">' + rupiah(p.Nominal) + '</td><td><span class="badge ' + (badgeCls[p.Status] || 'badge-neutral') + '"><span class="status-dot" aria-hidden="true"></span>' + esc(p.Status) + '</span></td><td>' + infoKode + cat + '</td></tr>';
+  }).join('') : '<tr><td colspan="5" class="muted">Belum ada riwayat pembayaran.</td></tr>';
+}
+
+function muatPembayaranSaya(opts) {
+  opts = opts || {};
+  if (_rowsPembayaranSaya) renderTabelPembayaranSaya_(_rowsPembayaranSaya);
+  if (!opts.paksa && _rowsPembayaranSaya && swrFresh_('bayar-saya', 30000)) return;
+  panggil('daftarPembayaranSaya', [AppState.token], function (rows) {
+    _rowsPembayaranSaya = rows || [];
+    swrTouch_('bayar-saya');
+    renderTabelPembayaranSaya_(_rowsPembayaranSaya);
+  }, null, { silent: !!opts.silent || !!_rowsPembayaranSaya });
+}
+
+function compressImage(file) {
+  return new Promise(function (resolve, reject) {
+    const reader = new FileReader();
+    reader.onload = function () {
+      const img = new Image();
+      img.onload = function () {
+        const max = 1280;
+        let w = img.width, h = img.height;
+        if (w > max) { h = Math.round(h * max / w); w = max; }
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        resolve({ dataUrl: c.toDataURL('image/jpeg', 0.8), name: file.name.replace(/\.\w+$/, '') + '.jpg', mime: 'image/jpeg' });
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+$('form-bukti')?.addEventListener('submit', async function (e) {
+  e.preventDefault();
+  const file = $('bf-bukti').files[0];
+  const out = $('bukti-hasil');
+  const noWa = $('bf-nowa') ? $('bf-nowa').value.trim() : '';
+  if (!$('bf-nama').value.trim() || !noWa || !$('bf-waktu').value) {
+    out.hidden = false; out.className = 'form-hint err';
+    out.textContent = 'Nama pengirim, nomor WhatsApp aktif, dan waktu transfer wajib diisi.';
+    return;
+  }
+  if (!file) { out.hidden = false; out.className = 'form-hint err'; out.textContent = 'Screenshot bukti wajib diunggah.'; return; }
+  out.hidden = false; out.className = 'form-hint'; out.textContent = 'Mengunggah…';
+  try {
+    const c = await compressImage(file);
+    panggil('kirimBukti', [AppState.token, {
+      jalurId: AppState.currentJalurId,
+      namaPengirim: $('bf-nama').value.trim(),
+      noWa: noWa,
+      waktuTransfer: $('bf-waktu').value,
+      noReferensi: $('bf-referensi').value.trim()
+    }, c.dataUrl, c.name, c.mime], function (data, pesan) {
+      out.className = 'form-hint ok'; out.textContent = pesan;
+      if (AppState.profil) AppState.profil.noWa = noWa;
+      $('bf-nama').value = ''; $('bf-referensi').value = ''; $('bf-bukti').value = '';
+      muatPembayaranSaya({ paksa: true, silent: true });
+    }, function () { out.className = 'form-hint err'; });
+  } catch (err) { out.className = 'form-hint err'; out.textContent = 'Gagal membaca gambar: ' + err.message; }
+});
+// ===== AKHIR BLOK: KLAIM & PEMBAYARAN =====
+
+// ===== BLOK: ADMIN =====
+let _filterBayar = 'SEMUA';
+let _rowsPembayaranSemua = [];
+let _rowsPembayaran = [];
+let _ringkasanAdmin = null;
+let _waKonfigAdmin = null;
+let _drawerId = '';
+let _rowsKodeSemua = [];
+let _rowsPenggunaSemua = [];
+let _rowsMateriAdmin = [];
+
+function isiFormPengaturanWa(d) {
+  if (!d) return;
+  _waKonfigAdmin = d;
+  const badge = $('wa-status-badge');
+  if (badge) {
+    if (!d.tokenAda) { badge.className = 'badge badge-warn'; badge.textContent = 'Token belum diisi'; }
+    else if (!d.aktif) { badge.className = 'badge badge-neutral'; badge.textContent = 'WA nonaktif'; }
+    else if (!d.groupLink) { badge.className = 'badge badge-warn'; badge.textContent = 'Link grup kosong'; }
+    else { badge.className = 'badge badge-ok'; badge.textContent = 'WA Fonnte siap'; }
+  }
+  if ($('wa-aktif')) $('wa-aktif').value = d.aktif ? 'YA' : 'TIDAK';
+  if ($('wa-token')) $('wa-token').value = '';
+  if ($('wa-token-info')) $('wa-token-info').textContent = d.tokenAda ? ('(Tersimpan: ' + d.tokenTersamar + ')') : '(Belum diisi)';
+  if ($('btn-hapus-token-wa')) $('btn-hapus-token-wa').hidden = !d.tokenAda;
+  if ($('wa-group-link')) $('wa-group-link').value = d.groupLink || '';
+  if ($('wa-portal-url')) {
+    $('wa-portal-url').value = d.portalUrl || '';
+    $('wa-portal-url').placeholder = d.portalUrlOtomatis ? ('Otomatis: ' + d.portalUrlOtomatis) : 'Kosong = otomatis pakai APP_URL';
+  }
+}
+
+function terapkanRingkasanAdmin_(d) {
+  if (!d) return;
+  _ringkasanAdmin = d;
+  if ($('st-menunggu')) $('st-menunggu').textContent = d.menunggu;
+  if ($('st-hariini')) $('st-hariini').textContent = d.disetujuiHariIni;
+  if ($('st-total')) $('st-total').textContent = d.totalPendaftar;
+}
+
+function terapkanFilterPembayaran_() {
+  const q = $('fq-pembayaran') ? $('fq-pembayaran').value.trim().toLowerCase() : '';
+  let rows = _rowsPembayaranSemua;
+  if (_filterBayar && _filterBayar !== 'SEMUA') {
+    rows = rows.filter(function (p) { return p.Status === _filterBayar; });
+  }
+  if (q) {
+    rows = rows.filter(function (p) {
+      return String(p.NamaPengirim || '').toLowerCase().indexOf(q) > -1 ||
+        String(p.Email || '').toLowerCase().indexOf(q) > -1 ||
+        String(p.NoWA || '').toLowerCase().indexOf(q) > -1 ||
+        String(p.KodeRedeem || '').toLowerCase().indexOf(q) > -1;
+    });
+  }
+  renderTabelPembayaran(rows);
+}
+
+function muatPengaturanWa() {
+  if (!$('panel-wa-config')) return;
+  panggil('adminAmbilPengaturanWa', [AppState.token], isiFormPengaturanWa, null, { silent: !!_waKonfigAdmin });
+}
+
+/** Composite 1 RPC (adminBootVerifikasi) + SWR + filter lokal 0ms. */
+function muatAdminVerifikasi(opts) {
+  opts = opts || {};
+  const aw = $('admin-waktu');
+  if (aw) aw.innerHTML = '<svg class="ic"><use href="#i-clock"/></svg> Diperbarui <span class="mono">' + esc(new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })) + ' WIB</span>';
+
+  const adaCache = _rowsPembayaranSemua.length > 0 || !!_ringkasanAdmin;
+  if (adaCache) {
+    if (_ringkasanAdmin) terapkanRingkasanAdmin_(_ringkasanAdmin);
+    if (_waKonfigAdmin) isiFormPengaturanWa(_waKonfigAdmin);
+    terapkanFilterPembayaran_();
+  }
+  if (!opts.paksa && adaCache && swrFresh_('admin-verifikasi', 30000)) return;
+
+  const silent = !!opts.silent || adaCache;
+  if (typeof google.script.run.adminBootVerifikasi === 'function') {
+    panggil('adminBootVerifikasi', [AppState.token], function (d) {
+      terapkanRingkasanAdmin_(d.ringkasan);
+      isiFormPengaturanWa(d.waKonfig);
+      _rowsPembayaranSemua = d.pembayaran || [];
+      swrTouch_('admin-verifikasi');
+      terapkanFilterPembayaran_();
+    }, null, { silent: silent });
+  } else {
+    muatPengaturanWa();
+    panggil('adminRingkasan', [AppState.token], terapkanRingkasanAdmin_, null, { silent: silent });
+    panggil('adminDaftarPembayaran', [AppState.token, 'SEMUA', ''], function (rows) {
+      _rowsPembayaranSemua = rows || [];
+      swrTouch_('admin-verifikasi');
+      terapkanFilterPembayaran_();
+    }, null, { silent: silent });
+  }
+}
+
+document.querySelectorAll('#filter-pembayaran .pill').forEach(function (p) {
+  p.addEventListener('click', function () {
+    document.querySelectorAll('#filter-pembayaran .pill').forEach(function (x) { x.classList.remove('active'); });
+    p.classList.add('active');
+    _filterBayar = p.dataset.filter;
+    terapkanFilterPembayaran_();
+  });
+});
+$('fq-pembayaran')?.addEventListener('input', debounce(terapkanFilterPembayaran_, 120));
+
+function renderTabelPembayaran(rows) {
+  _rowsPembayaran = rows || [];
+  const badgeCls = { 'Menunggu': 'badge-warn', 'Terverifikasi': 'badge-ok', 'Ditolak': 'badge-danger' };
+  const label = { 'Menunggu': 'Menunggu', 'Terverifikasi': 'Disetujui', 'Ditolak': 'Ditolak' };
+  const waCls = { 'Terkirim': 'badge-ok', 'Antri': 'badge-warn', 'Gagal': 'badge-danger', 'Nonaktif': 'badge-neutral' };
+  $('tbody-pembayaran').innerHTML = rows.length ? rows.map(function (p) {
+    const j = AppState.jalur.filter(function (x) { return x.JalurID === p.JalurID; })[0];
+    const aksi = p.Status === 'Menunggu'
+      ? '<button type="button" class="btn btn-primary" data-setuju="' + esc(p.PembayaranID) + '"><svg class="ic"><use href="#i-check"/></svg> Setujui</button>' +
+        '<button type="button" class="btn btn-danger-outline" data-tolak="' + esc(p.PembayaranID) + '">Tolak</button>'
+      : (p.Status === 'Terverifikasi'
+          ? '<button type="button" class="btn btn-secondary" data-kirim-wa="' + esc(p.PembayaranID) + '" data-nowa="' + esc(p.NoWA || '') + '"><svg class="ic"><use href="#i-send"/></svg> ' + (p.StatusWA === 'Terkirim' ? 'Kirim ulang WA' : 'Kirim WA') + '</button>'
+          : '<span class="muted">—</span>');
+    const buktiBtn = p.BuktiFileID
+      ? '<button type="button" class="bukti-trigger" data-preview-bukti="' + esc(p.PembayaranID) + '"><svg class="ic"><use href="#i-image"/></svg>Lihat</button>'
+      : '<span class="muted">—</span>';
+    const kodeHtml = p.KodeRedeem ? '<code class="code-chip">' + esc(p.KodeRedeem) + '</code>' : '';
+    const waBadge = p.StatusWA ? '<span class="badge ' + (waCls[p.StatusWA] || 'badge-neutral') + '">WA ' + esc(p.StatusWA.toLowerCase()) + '</span>' : '';
+    const infoWa = (kodeHtml || waBadge) ? '<div class="wa-meta">' + kodeHtml + waBadge + '</div>' : '<span class="muted">—</span>';
+    return '<tr><td class="mono nowrap muted">' + waktu(p.DibuatPada) + '</td>' +
+      '<td><div class="cell-primary">' + esc(p.NamaPengirim || p.Email) + '</div><div class="cell-sub">' + esc(p.Email) +
+      (p.NoWA ? ' · <span class="mono">' + esc(p.NoWA) + '</span>' : '') + '</div>' +
+      '<div class="cell-status"><span class="badge ' + (badgeCls[p.Status] || 'badge-neutral') + '"><span class="status-dot" aria-hidden="true"></span>' + esc(label[p.Status] || p.Status) + '</span></div></td>' +
+      '<td>' + esc(j ? j.Nama : p.JalurID) + '</td><td class="mono nowrap num-col">' + rupiah(p.Nominal) + '</td>' +
+      '<td>' + buktiBtn + '</td><td>' + infoWa + '</td><td class="act-col"><div class="row-actions">' + aksi + '</div></td></tr>';
+  }).join('') : '<tr><td colspan="7" class="muted">Tidak ada pembayaran pada filter ini.</td></tr>';
+}
+
+function perbaruiBarisBayarLokal_(id, patch) {
+  let temu = false;
+  _rowsPembayaranSemua.forEach(function (r) {
+    if (r.PembayaranID === id) {
+      const lama = r.Status;
+      Object.assign(r, patch);
+      if (lama === 'Menunggu' && _ringkasanAdmin) {
+        if (patch.Status === 'Terverifikasi') {
+          _ringkasanAdmin.menunggu = Math.max(0, (_ringkasanAdmin.menunggu || 0) - 1);
+          _ringkasanAdmin.disetujuiHariIni = (_ringkasanAdmin.disetujuiHariIni || 0) + 1;
+        } else if (patch.Status === 'Ditolak') {
+          _ringkasanAdmin.menunggu = Math.max(0, (_ringkasanAdmin.menunggu || 0) - 1);
+        }
+        terapkanRingkasanAdmin_(_ringkasanAdmin);
+      }
+      temu = true;
+    }
+  });
+  if (temu) terapkanFilterPembayaran_();
+}
+
+function bukaDrawerBukti(id) {
+  const p = _rowsPembayaranSemua.filter(function (x) { return x.PembayaranID === id; })[0]
+    || _rowsPembayaran.filter(function (x) { return x.PembayaranID === id; })[0];
+  if (!p) return;
+  _drawerId = id;
+  const j = AppState.jalur.filter(function (x) { return x.JalurID === p.JalurID; })[0];
+  const baris = [
+    ['Nama Pengirim', esc(p.NamaPengirim || '—'), ''],
+    ['Email Peserta', esc(p.Email), ''],
+    ['No. WA Peserta', esc(p.NoWA || '—'), ''],
+    ['Jalur Belajar', esc(j ? j.Nama : p.JalurID), ''],
+    ['Nominal', rupiah(p.Nominal), 'nominal'],
+    ['Waktu Transfer', esc(p.WaktuTransfer ? tgl(p.WaktuTransfer) : '—'), ''],
+    ['No. Referensi', esc(p.NoReferensi || '—'), '']
+  ];
+  $('drawer-detail').innerHTML = baris.map(function (b) {
+    return '<div class="row"><dt>' + b[0] + '</dt><dd class="' + b[2] + '">' + b[1] + '</dd></div>';
+  }).join('');
+  const menunggu = p.Status === 'Menunggu';
+  const cat = $('drawer-catatan');
+  cat.value = menunggu ? '' : (p.CatatanAdmin || '');
+  cat.disabled = !menunggu;
+  cat.closest('.field').hidden = !menunggu && !p.CatatanAdmin;
+  $('drawer-actions-menunggu').hidden = !menunggu;
+  $('drawer-kirim-wa').hidden = p.Status !== 'Terverifikasi';
+  const img = $('modal-bukti-img'), msg = $('drawer-img-msg');
+  $('modal-bukti').hidden = false;
+
+  if (p.BuktiFileID && _buktiCache[id]) {
+    img.src = _buktiCache[id]; img.hidden = false; msg.hidden = true;
+    return;
+  }
+  img.hidden = true; img.removeAttribute('src');
+  msg.hidden = false; msg.textContent = p.BuktiFileID ? 'Memuat bukti…' : 'Bukti tidak tersedia.';
+  if (p.BuktiFileID) {
+    panggil('adminBuktiPreview', [AppState.token, id], function (d) {
+      _buktiCache[id] = d.dataUrl;
+      if (_drawerId !== id) return;
+      img.src = d.dataUrl; img.hidden = false; msg.hidden = true;
+    }, function () {
+      if (_drawerId !== id) return;
+      msg.textContent = 'Bukti tidak dapat dimuat.';
+    }, { silent: true });
+  }
+}
+
+function tutupDrawerBukti() { $('modal-bukti').hidden = true; _drawerId = ''; }
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('modal-bukti') && !$('modal-bukti').hidden) tutupDrawerBukti(); });
+$('drawer-setuju')?.addEventListener('click', function () {
+  const id = _drawerId;
+  const catatan = $('drawer-catatan').value.trim() || 'Disetujui.';
+  panggil('adminSetujuiPembayaran', [AppState.token, id, catatan], function (d, pesan) {
+    toast(pesan, 'ok');
+    tutupDrawerBukti();
+    perbaruiBarisBayarLokal_(id, { Status: 'Terverifikasi', KodeRedeem: d.kodeRedeem || '', StatusWA: d.waStatus || '', CatatanAdmin: catatan });
+    swrInvalidate_('admin-verifikasi');
+    muatAdminVerifikasi({ paksa: true, silent: true });
+  });
+});
+$('drawer-tolak')?.addEventListener('click', function () {
+  const id = _drawerId;
+  const alasan = $('drawer-catatan').value.trim();
+  if (alasan.length < 10) { toast('Isi Catatan Admin minimal 10 karakter untuk menolak pembayaran.', 'err'); $('drawer-catatan').focus(); return; }
+  panggil('adminTolakPembayaran', [AppState.token, id, alasan], function (d, pesan) {
+    toast(pesan, 'ok');
+    tutupDrawerBukti();
+    perbaruiBarisBayarLokal_(id, { Status: 'Ditolak', CatatanAdmin: alasan });
+    swrInvalidate_('admin-verifikasi');
+    muatAdminVerifikasi({ paksa: true, silent: true });
+  });
+});
+$('drawer-kirim-wa')?.addEventListener('click', function () {
+  const id = _drawerId;
+  const p = _rowsPembayaranSemua.filter(function (x) { return x.PembayaranID === id; })[0];
+  const nomorInput = prompt('Konfirmasi nomor WhatsApp penerima (contoh: 081234567890):', (p && p.NoWA) || '');
+  if (nomorInput === null) return;
+  panggil('adminKirimUlangWaPembayaran', [AppState.token, id, nomorInput.trim()], function (d, pesan) {
+    toast(pesan, 'ok');
+    tutupDrawerBukti();
+    perbaruiBarisBayarLokal_(id, { NoWA: d.noWa || nomorInput.trim(), KodeRedeem: d.kodeRedeem || '', StatusWA: d.waStatus || 'Terkirim' });
+    muatAdminVerifikasi({ paksa: true, silent: true });
+  });
+});
+
+document.addEventListener('click', function (e) {
+  const salin = e.target.closest('[data-salin-kode]');
+  if (salin) { salinTeksLogin(salin.dataset.salinKode, salin); return; }
+  const pv = e.target.closest('[data-preview-bukti]');
+  if (pv) { bukaDrawerBukti(pv.dataset.previewBukti); return; }
+  const ok = e.target.closest('[data-setuju]');
+  if (ok) {
+    const id = ok.dataset.setuju;
+    panggil('adminSetujuiPembayaran', [AppState.token, id, 'Disetujui.'], function (d, pesan) {
+      toast(pesan, 'ok');
+      perbaruiBarisBayarLokal_(id, { Status: 'Terverifikasi', KodeRedeem: d.kodeRedeem || '', StatusWA: d.waStatus || '' });
+      swrInvalidate_('admin-verifikasi');
+      muatAdminVerifikasi({ paksa: true, silent: true });
+    });
+    return;
+  }
+  const kirimWa = e.target.closest('[data-kirim-wa]');
+  if (kirimWa) {
+    const id = kirimWa.dataset.kirimWa;
+    const nomorAwal = kirimWa.dataset.nowa || '';
+    const nomorInput = prompt('Konfirmasi nomor WhatsApp penerima (contoh: 081234567890):', nomorAwal);
+    if (nomorInput === null) return;
+    panggil('adminKirimUlangWaPembayaran', [AppState.token, id, nomorInput.trim()], function (d, pesan) {
+      toast(pesan, 'ok');
+      perbaruiBarisBayarLokal_(id, { NoWA: d.noWa || nomorInput.trim(), KodeRedeem: d.kodeRedeem || '', StatusWA: d.waStatus || 'Terkirim' });
+      muatAdminVerifikasi({ paksa: true, silent: true });
+    });
+    return;
+  }
+  const no = e.target.closest('[data-tolak]');
+  if (no) {
+    const id = no.dataset.tolak;
+    const alasan = prompt('Alasan penolakan (minimal 10 karakter):');
+    if (alasan === null) return;
+    panggil('adminTolakPembayaran', [AppState.token, id, alasan.trim()], function (d, pesan) {
+      toast(pesan, 'ok');
+      perbaruiBarisBayarLokal_(id, { Status: 'Ditolak', CatatanAdmin: alasan.trim() });
+      swrInvalidate_('admin-verifikasi');
+      muatAdminVerifikasi({ paksa: true, silent: true });
+    });
+  }
+});
+
+$('form-wa-konfig')?.addEventListener('submit', function (e) {
+  e.preventDefault();
+  const out = $('wa-konfig-hasil');
+  out.hidden = false; out.className = 'form-hint'; out.textContent = 'Menyimpan…';
+  panggil('adminSimpanPengaturanWa', [AppState.token, {
+    aktif: $('wa-aktif').value,
+    fonnteToken: $('wa-token').value.trim(),
+    groupLink: $('wa-group-link').value.trim(),
+    portalUrl: $('wa-portal-url').value.trim()
+  }], function (d) {
+    isiFormPengaturanWa(d);
+    out.className = 'form-hint ok';
+    out.textContent = 'Pengaturan WA Fonnte tersimpan.';
+    toast('Pengaturan WA Fonnte tersimpan.', 'ok');
+  }, function () { out.className = 'form-hint err'; });
+});
+
+$('btn-hapus-token-wa')?.addEventListener('click', function () {
+  if (!confirm('Hapus Token API Fonnte dari Script Properties?')) return;
+  panggil('adminSimpanPengaturanWa', [AppState.token, {
+    aktif: $('wa-aktif').value,
+    fonnteToken: '__HAPUS__',
+    groupLink: $('wa-group-link').value.trim(),
+    portalUrl: $('wa-portal-url').value.trim()
+  }], function (d) {
+    isiFormPengaturanWa(d);
+    toast('Token Fonnte dihapus.', 'ok');
+  });
+});
+
+$('btn-uji-wa')?.addEventListener('click', function () {
+  const tujuan = prompt('Masukkan nomor WhatsApp Anda untuk tes pengiriman Fonnte (contoh: 081234567890):', (AppState.profil && AppState.profil.noWa) || '');
+  if (tujuan === null || !tujuan.trim()) return;
+  panggil('adminUjiKirimWa', [AppState.token, tujuan.trim()], function (d, pesan) {
+    toast(pesan, 'ok');
+  });
+});
+document.querySelectorAll('[data-close-modal]').forEach(function (el) {
+  el.addEventListener('click', tutupDrawerBukti);
+});
+
+function terapkanFilterKode_() {
+  const q = $('fq-kode') ? $('fq-kode').value.trim().toLowerCase() : '';
+  const rows = q ? _rowsKodeSemua.filter(function (k) {
+    return String(k.Kode || '').toLowerCase().indexOf(q) > -1 || String(k.EmailPemilik || '').toLowerCase().indexOf(q) > -1;
+  }) : _rowsKodeSemua;
+  renderTabelKode(rows);
+}
+
+function muatAdminKode(opts) {
+  opts = opts || {};
+  isiSelectJalur($('kb-jalur'));
+  if (_rowsKodeSemua.length) terapkanFilterKode_();
+  if (!opts.paksa && _rowsKodeSemua.length && swrFresh_('admin-kode', 30000)) return;
+  panggil('adminDaftarKode', [AppState.token, 'SEMUA', ''], function (rows) {
+    _rowsKodeSemua = rows || [];
+    swrTouch_('admin-kode');
+    terapkanFilterKode_();
+  }, null, { silent: !!opts.silent || _rowsKodeSemua.length > 0 });
+}
+
+function renderTabelKode(rows) {
+  const st = { 'Tersedia': 'badge-neutral', 'Terpakai': 'badge-ok', 'Dibatalkan': 'badge-danger', 'Kadaluarsa': 'badge-warn' };
+  $('tbody-kode').innerHTML = rows.length ? rows.map(function (k) {
+    const j = AppState.jalur.filter(function (x) { return x.JalurID === k.JalurID; })[0];
+    const aksi = k.Status === 'Tersedia' ? '<button class="btn btn-secondary" data-batal-kode="' + esc(k.KodeID) + '">Batalkan</button>' : '—';
+    return '<tr><td><code>' + esc(k.Kode) + '</code></td><td>' + esc(j ? j.Nama : k.JalurID) + '</td>' +
+      '<td><span class="badge ' + (st[k.Status] || 'badge-neutral') + '">' + esc(k.Status) + '</span></td>' +
+      '<td>' + esc(k.EmailPemilik || '—') + '</td><td>' + tgl(k.TanggalKlaim) + '</td><td>' + aksi + '</td></tr>';
+  }).join('') : '<tr><td colspan="6" class="muted">Belum ada kode.</td></tr>';
+}
+
+$('form-kode-batch')?.addEventListener('submit', function (e) {
+  e.preventDefault();
+  panggil('adminGenerateKode', [AppState.token, Number($('kb-jumlah').value), $('kb-jalur').value, $('kb-kadaluarsa').value], function (d, pesan) {
+    toast(pesan, 'ok');
+    const box = $('kode-hasil');
+    box.hidden = false;
+    box.innerHTML = '<p class="kode-label">Pratinjau Kode Terakhir</p><div class="kode-chips">' +
+      d.kode.map(function (k) { return '<span class="kode-chip">' + esc(k) + '</span>'; }).join('') +
+      '</div><button type="button" class="btn btn-secondary" data-salin-kode="' + esc(d.kode.join('\n')) + '"><svg class="ic"><use href="#i-file"/></svg> Salin Semua</button>';
+    muatAdminKode({ paksa: true, silent: true });
+  });
+});
+document.addEventListener('click', function (e) {
+  const b = e.target.closest('[data-batal-kode]');
+  if (b) {
+    const id = b.dataset.batalKode;
+    panggil('adminBatalkanKode', [AppState.token, id], function (d, pesan) {
+      toast(pesan, 'ok');
+      _rowsKodeSemua.forEach(function (k) { if (k.KodeID === id) k.Status = 'Dibatalkan'; });
+      terapkanFilterKode_();
+      muatAdminKode({ paksa: true, silent: true });
+    });
+  }
+});
+$('fq-kode')?.addEventListener('input', debounce(terapkanFilterKode_, 120));
+
+function terapkanFilterPengguna_() {
+  const q = $('fq-pengguna') ? $('fq-pengguna').value.trim().toLowerCase() : '';
+  const rows = q ? _rowsPenggunaSemua.filter(function (u) {
+    return String(u.Email || '').toLowerCase().indexOf(q) > -1 ||
+      String(u.Nama || '').toLowerCase().indexOf(q) > -1 ||
+      String(u.NoWA || '').toLowerCase().indexOf(q) > -1;
+  }) : _rowsPenggunaSemua;
+  renderTabelPengguna(rows);
+}
+
+function muatAdminPengguna(opts) {
+  opts = opts || {};
+  if (_rowsPenggunaSemua.length) terapkanFilterPengguna_();
+  if (!opts.paksa && _rowsPenggunaSemua.length && swrFresh_('admin-pengguna', 45000)) return;
+  panggil('adminDaftarPengguna', [AppState.token, '', ''], function (rows) {
+    _rowsPenggunaSemua = rows || [];
+    swrTouch_('admin-pengguna');
+    terapkanFilterPengguna_();
+  }, null, { silent: !!opts.silent || _rowsPenggunaSemua.length > 0 });
+}
+
+function waTampil(v) {
+  const d = String(v == null ? '' : v).replace(/\D/g, '');
+  if (!d) return '—';
+  if (d.indexOf('62') === 0) return '0' + d.slice(2);
+  return d.charAt(0) === '8' ? '0' + d : d;
+}
+
+function renderTabelPengguna(rows) {
+  $('tbody-pengguna').innerHTML = rows.length ? rows.map(function (u) {
+    return '<tr><td><strong>' + esc(u.Nama) + '</strong><br><span class="muted">' + esc(u.Email) + '</span></td>' +
+      '<td class="muted">' + esc(waTampil(u.NoWA)) + '</td>' +
+      '<td><select class="select-peran" aria-label="Ubah peran" data-ubah-peran="' + esc(u.PenggunaID) + '">' +
+      '<option value="PESERTA"' + (u.Peran === 'PESERTA' ? ' selected' : '') + '>Peserta</option>' +
+      '<option value="INSTRUKTUR"' + (u.Peran === 'INSTRUKTUR' ? ' selected' : '') + '>Instruktur</option>' +
+      '<option value="ADMIN"' + (u.Peran === 'ADMIN' ? ' selected' : '') + '>Admin</option></select></td>' +
+      '<td><span class="badge ' + (u.Status === 'Aktif' ? 'badge-ok' : 'badge-danger') + '">' + esc(u.Status) + '</span></td>' +
+      '<td>' + tgl(u.TerdaftarPada) + '</td></tr>';
+  }).join('') : '<tr><td colspan="5" class="muted">Belum ada pengguna.</td></tr>';
+}
+
+$('fq-pengguna')?.addEventListener('input', debounce(terapkanFilterPengguna_, 120));
+document.addEventListener('change', function (e) {
+  const sel = e.target.closest('[data-ubah-peran]');
+  if (!sel) return;
+  const uid = sel.dataset.ubahPeran;
+  const baru = sel.value;
+  const uObj = _rowsPenggunaSemua.filter(function (x) { return x.PenggunaID === uid; })[0];
+  const lama = uObj ? uObj.Peran : '';
+  if (uObj) uObj.Peran = baru;
+  panggil('adminUbahPengguna', [AppState.token, uid, { Peran: baru }], function (d, pesan) {
+    toast(pesan, 'ok');
+  }, function (err) {
+    if (lama) { sel.value = lama; if (uObj) uObj.Peran = lama; }
+    toast((err && err.pesan) || 'Gagal mengubah peran pengguna.', 'err');
+  }, { silent: true });
+});
+
+function renderTabelAdminMateri_(rows) {
+  const jalur = AppState.jalur || [];
+  $('tbody-admin-materi').innerHTML = rows.length ? rows.map(function (m) {
+    const j = jalur.filter(function (x) { return x.JalurID === m.JalurID; })[0];
+    return '<tr><td class="mono">' + String(m.Urutan || 0).padStart(2, '0') + '</td><td>' + esc(m.Judul) + '</td><td>' + esc(j ? j.Nama : m.JalurID) + '</td><td>' + esc(m.Tipe) + '</td><td class="muted">' + esc(m.Provider || '') + '</td></tr>';
+  }).join('') : '<tr><td colspan="5" class="muted">Belum ada materi.</td></tr>';
+}
+
+function muatAdminKonten(opts) {
+  opts = opts || {};
+  isiSelectJalur($('mt-jalur'));
+  if (_rowsMateriAdmin.length) renderTabelAdminMateri_(_rowsMateriAdmin);
+  if (!opts.paksa && _rowsMateriAdmin.length && swrFresh_('admin-konten', 45000)) return;
+  panggil('adminDaftarMateri', [AppState.token], function (rows) {
+    _rowsMateriAdmin = rows || [];
+    swrTouch_('admin-konten');
+    renderTabelAdminMateri_(_rowsMateriAdmin);
+  }, null, { silent: !!opts.silent || _rowsMateriAdmin.length > 0 });
+}
+
+function isiSelectJalur(sel) {
+  if (!sel) return;
+  const isi = function (jalur) {
+    sel.innerHTML = jalur.map(function (j) { return '<option value="' + esc(j.JalurID) + '">' + esc(j.Nama) + '</option>'; }).join('');
+  };
+  if (AppState.jalur && AppState.jalur.length) {
+    isi(AppState.jalur);
+    return;
+  }
+  panggil('daftarJalur', [AppState.token], function (jalur) {
+    AppState.jalur = jalur;
+    swrTouch_('jalur');
+    isi(jalur);
+  }, null, { silent: true });
+}
+
+$('form-materi')?.addEventListener('submit', function (e) {
+  e.preventDefault();
+  panggil('adminSimpanMateri', [AppState.token, {
+    JalurID: $('mt-jalur').value, Judul: $('mt-judul').value.trim(), Tipe: $('mt-tipe').value,
+    Provider: $('mt-provider').value, SumberID: $('mt-sumber').value.trim(),
+    DurasiMenit: Number($('mt-durasi').value) || 0, Deskripsi: $('mt-deskripsi').value.trim()
+  }], function (d, pesan) {
+    toast(pesan, 'ok');
+    $('mt-judul').value = ''; $('mt-sumber').value = ''; $('mt-deskripsi').value = '';
+    _jalurDetailCache = {};
+    swrInvalidate_('beranda');
+    swrInvalidate_('jalur');
+    muatAdminKonten({ paksa: true, silent: true });
+  });
+});
+// ===== AKHIR BLOK: ADMIN =====
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
+</script>

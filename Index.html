@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<!-- ===== BLOK: SHELL INDEX ===== -->
+<html lang="id" data-theme="light">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Portal belajar membuat aplikasi, landing page, website, dan konten video.">
+  <title>Portal Belajar Vibe Coding</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <?!= include('Stylesheet'); ?>
+</head>
+<body>
+
+<!-- Sprite ikon SVG garis (tanpa emoji) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M8 6 3 12l5 6M16 6l5 6-5 6M13 4l-2 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19a2 2 0 0 1 2-2h13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+  <symbol id="i-megaphone" viewBox="0 0 24 24"><path d="M3 10v4l4 1 10 5V4L7 9zM17 8a3 3 0 0 1 0 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h13v3M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2H5a2 2 0 0 1-2-2zm13 7h3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4zM14 6v12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m0 0 4 4m-4-4L8 8M4 20h16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12m0 0 4-4m-4 4-4-4M4 20h16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13 5l-2 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chev-r" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chev-l" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="9" cy="10" r="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m5 18 5-5 3 3 3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-arrow-r" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="i-arrow-l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m6-6-6 6 6 6"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/></symbol>
+  <symbol id="i-check-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="i-play-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-chev-d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+</svg>
+
+<!-- Loading global -->
+<div id="loading-overlay" class="loading-overlay" hidden>
+  <div class="spinner" role="status" aria-label="Memuat"></div>
+</div>
+
+<!-- ===== BLOK: LOGIN ===== -->
+<section id="section-login" class="login-wrap">
+  <div class="login-card">
+    <div class="login-logo"><svg class="ic"><use href="#i-logo"/></svg></div>
+    <h1 class="login-title" id="login-nama">Portal Belajar Vibe Coding</h1>
+    <p class="login-sub" id="login-sub">Masuk dengan akun Google untuk mengakses materi</p>
+    <div id="g-signin" class="g-signin-host"></div>
+    <p class="login-note">Dengan masuk, Anda menyetujui ketentuan akses materi pembelajaran</p>
+    <p id="login-error" class="login-error" hidden></p>
+    <details class="login-diag">
+      <summary>Bantuan login</summary>
+      <div class="login-diag-body" id="login-diag-body">Memuat informasi…</div>
+    </details>
+  </div>
+  <p class="login-footer">Powered by Google Apps Script</p>
+</section>
+<!-- ===== AKHIR BLOK: LOGIN ===== -->
+
+<!-- ===== BLOK: APP SHELL ===== -->
+<div id="section-app" class="app-shell" hidden>
+  <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+  <aside class="sidebar" id="sidebar" aria-label="Navigasi samping">
+    <div class="sidebar-head">
+      <button class="brand" type="button" data-nav="beranda">
+        <span class="brand-badge"><svg class="ic"><use href="#i-logo"/></svg></span>
+        <span class="brand-name" id="brand-name">Portal Belajar Vibe Coding</span>
+      </button>
+      <button type="button" class="icon-btn sidebar-close" id="btn-close-sidebar" aria-label="Tutup menu"><svg class="ic"><use href="#i-x"/></svg></button>
+    </div>
+    <nav class="sidenav" id="topnav" aria-label="Menu utama">
+      <div class="nav-group-label">Menu utama</div>
+      <button type="button" class="nav-link active" data-nav="beranda"><svg class="ic"><use href="#i-home"/></svg><span>Beranda</span></button>
+      <button type="button" class="nav-link" data-nav="jalur"><svg class="ic"><use href="#i-book"/></svg><span>Jalur belajar</span></button>
+      <button type="button" class="nav-link" data-nav="materi"><svg class="ic"><use href="#i-play"/></svg><span>Materi saya</span></button>
+      <button type="button" class="nav-link" data-nav="pengumuman"><svg class="ic"><use href="#i-megaphone"/></svg><span>Pengumuman</span></button>
+      <div id="nav-admin-slot" class="nav-admin-slot"></div>
+    </nav>
+  </aside>
+
+  <div class="app-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="icon-btn menu-toggle" id="btn-open-sidebar" aria-label="Buka menu" aria-controls="sidebar" aria-expanded="false"><svg class="ic"><use href="#i-menu"/></svg></button>
+        <button class="brand topbar-brand" type="button" data-nav="beranda">
+          <span class="brand-badge"><svg class="ic"><use href="#i-logo"/></svg></span>
+          <span class="brand-name" id="topbar-brand-name">Portal Belajar Vibe Coding</span>
+        </button>
+      </div>
+      <div class="topbar-right">
+        <button type="button" class="icon-btn" id="btn-theme" aria-label="Ganti tema"><svg class="ic"><use href="#i-moon"/></svg></button>
+        <span class="user-chip" id="user-chip">
+          <span class="avatar" id="user-avatar" aria-hidden="true">?</span><span id="user-nama">—</span>
+          <span id="user-peran" class="badge badge-neutral"></span>
+        </span>
+        <button type="button" class="icon-btn" id="btn-keluar" aria-label="Keluar"><svg class="ic"><use href="#i-logout"/></svg></button>
+      </div>
+    </header>
+
+    <main class="main" id="main">
+
+    <!-- Beranda -->
+    <section id="sec-beranda" class="app-section active">
+      <div class="page-head">
+        <div>
+          <h2 class="page-title" id="lbl-sapa">Beranda</h2>
+          <p class="page-sub" id="lbl-sub-sapa">Ringkasan jalur aktif dan materi terbaru</p>
+        </div>
+        <div class="summary-bar" id="chips-ringkasan">
+          <span class="summary-item" id="chip-jalur">0 jalur aktif</span>
+          <span class="summary-sep" aria-hidden="true">·</span>
+          <span class="summary-item" id="chip-materi">0 materi baru</span>
+        </div>
+      </div>
+
+      <div class="section-title-row">
+        <h3>Jalur belajar</h3>
+        <span class="muted mono" id="text-jalur-count"></span>
+      </div>
+      <div class="grid-jalur" id="grid-jalur"></div>
+
+      <div class="section-title-row mt-xl">
+        <h3>Materi terbaru</h3>
+        <button type="button" class="link-btn" data-nav="jalur">Lihat semua</button>
+      </div>
+      <div class="list-terbaru" id="list-materi-terbaru"></div>
+    </section>
+
+    <!-- Jalur -->
+    <section id="sec-jalur" class="app-section">
+      <div class="page-head page-head-jalur">
+        <div class="jalur-head-copy">
+          <h2 class="page-title">Jalur belajar</h2>
+          <p class="page-sub">Pilih jalur sesuai target belajarmu</p>
+        </div>
+        <div id="panel-klaim" class="panel panel-klaim">
+          <div class="klaim-head">
+            <h4>Klaim kode redeem</h4>
+            <p class="muted">Masukkan 8 karakter kode akses</p>
+          </div>
+          <form id="form-klaim" class="inline-form" novalidate>
+            <input type="text" id="in-kode" maxlength="8" placeholder="K7X2M9QR" autocomplete="off" aria-label="Kode redeem">
+            <button type="submit" class="btn btn-primary">Klaim</button>
+          </form>
+          <p id="klaim-hasil" class="form-hint" hidden></p>
+        </div>
+      </div>
+      <div class="grid-jalur" id="grid-jalur-semua"></div>
+    </section>
+
+    <!-- Materi / Player -->
+    <section id="sec-materi" class="app-section">
+      <nav class="breadcrumb" id="bc" aria-label="Breadcrumb">
+        <button type="button" class="link-btn" data-nav="beranda">Beranda</button>
+        <span class="bc-sep" aria-hidden="true">/</span>
+        <span id="bc-jalur">—</span>
+        <span class="bc-sep" aria-hidden="true">/</span>
+        <span id="bc-materi" class="bc-current">Pilih materi</span>
+      </nav>
+
+      <div class="materi-layout">
+        <aside class="panel silabus">
+          <div class="silabus-head"><h4>Daftar modul</h4><span class="muted mono" id="silabus-jumlah">0 pelajaran</span></div>
+          <ol class="silabus-list" id="list-silabus"></ol>
+        </aside>
+
+        <div class="materi-main">
+          <div class="panel player-card">
+            <div class="player-frame" id="player-wrap">
+              <button type="button" class="player-play" id="btn-play-placeholder" aria-label="Putar video"><svg class="ic ic-lg"><use href="#i-play"/></svg></button>
+              <span class="player-badge mono" id="player-durasi"></span>
+              <div id="player-host"></div>
+            </div>
+          </div>
+
+          <div class="panel materi-info">
+            <div class="chip-row" id="materi-chips"></div>
+            <h3 id="materi-judul">Pilih materi dari daftar modul</h3>
+            <p class="materi-desc" id="materi-deskripsi">Belum ada materi yang dipilih. Buka salah satu modul pada daftar di samping.</p>
+          </div>
+
+          <div class="panel tabs-card">
+            <div class="tab-row" role="tablist">
+              <button type="button" class="tab active" data-tab="deskripsi"><svg class="ic"><use href="#i-book"/></svg>Deskripsi</button>
+              <button type="button" class="tab" data-tab="berkas"><svg class="ic"><use href="#i-file"/></svg>Materi &amp; file</button>
+              <button type="button" class="tab" data-tab="diskusi"><svg class="ic"><use href="#i-chat"/></svg>Diskusi</button>
+            </div>
+            <div class="tab-panes">
+              <div class="tab-pane active" id="tab-deskripsi"></div>
+              <div class="tab-pane" id="tab-berkas">
+                <div class="panel-title-row"><h4>Berkas pendukung</h4><span class="muted mono" id="berkas-jumlah"></span></div>
+                <div class="file-list" id="list-berkas"></div>
+              </div>
+              <div class="tab-pane" id="tab-diskusi"><p class="muted">Diskusi tersedia pada fase berikutnya. Untuk kendala materi, hubungi admin lewat WhatsApp.</p></div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="panel progres-card">
+          <h4>Progres belajar</h4>
+          <p class="muted" id="progres-jalur">—</p>
+          <div class="progres-row"><span>Selesai <span class="mono" id="progres-teks">0/0 pelajaran</span></span><span class="progres-persen mono" id="progres-persen">0%</span></div>
+          <div class="progres-track"><div class="progres-fill" id="progres-bar" style="transform:scaleX(0)"></div></div>
+          <button type="button" class="btn btn-primary btn-block" id="btn-tandai-selesai"><svg class="ic"><use href="#i-check-circle"/></svg> Tandai selesai</button>
+          <div class="progres-nav">
+            <button type="button" class="btn btn-secondary btn-block" id="btn-sebelumnya"><svg class="ic"><use href="#i-arrow-l"/></svg> Sebelumnya</button>
+            <button type="button" class="btn btn-secondary btn-block" id="btn-selanjutnya">Selanjutnya <svg class="ic"><use href="#i-arrow-r"/></svg></button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Pengumuman -->
+    <section id="sec-pengumuman" class="app-section">
+      <div class="page-head"><div><h2 class="page-title">Pengumuman</h2><p class="page-sub">Informasi terbaru dari pengajar</p></div></div>
+      <div class="list-pengumuman" id="list-pengumuman"></div>
+    </section>
+
+    <!-- Pembayaran QRIS -->
+    <section id="sec-bayar" class="app-section">
+      <div class="page-head"><div><h2 class="page-title">Pembayaran QRIS</h2><p class="page-sub">Pindai QRIS, bayar sesuai nominal, lalu unggah bukti</p></div></div>
+      <div class="bayar-layout">
+        <div class="panel bayar-qr">
+          <h4 id="bayar-jalur-nama">—</h4>
+          <div class="bayar-nominal mono">Rp <span id="bayar-nominal">0</span></div>
+          <div class="qr-frame" id="qr-wrap"><img id="img-qr" alt="Kode QRIS pembayaran" referrerpolicy="no-referrer" hidden><p class="muted" id="qr-kosong">Gambar QR belum dikonfigurasi admin.</p></div>
+          <p class="bayar-merchant" id="bayar-merchant"></p>
+          <p class="bayar-note" id="bayar-catatan"></p>
+        </div>
+        <div class="panel bayar-form">
+          <h4>Unggah bukti pembayaran</h4>
+          <form id="form-bukti" novalidate>
+            <label class="field"><span>Nama pengirim</span><input type="text" id="bf-nama" placeholder="Sesuai aplikasi pembayaran"></label>
+            <label class="field"><span>No. WhatsApp aktif</span><input type="tel" id="bf-nowa" placeholder="081234567890" autocomplete="tel"></label>
+            <label class="field"><span>Waktu transfer</span><input type="date" id="bf-waktu"></label>
+            <label class="field"><span>No. referensi (opsional)</span><input type="text" id="bf-referensi" placeholder="RRN123456"></label>
+            <label class="field"><span>Bukti screenshot</span><input type="file" id="bf-bukti" accept="image/*"></label>
+            <div class="bukti-preview" id="bf-preview" hidden><img alt="Pratinjau bukti"></div>
+            <button type="submit" class="btn btn-primary btn-block" id="btn-kirim-bukti"><svg class="ic"><use href="#i-upload"/></svg> Kirim bukti</button>
+            <p id="bukti-hasil" class="form-hint" hidden></p>
+          </form>
+        </div>
+      </div>
+      <div class="panel table-panel mt-lg">
+        <div class="table-head-bar"><h4>Riwayat pembayaran saya</h4></div>
+        <div class="table-wrap"><table class="table"><thead><tr><th>Waktu</th><th>Jalur</th><th>Nominal</th><th>Status</th><th>Kode redeem &amp; catatan</th></tr></thead><tbody id="tbody-pembayaran-saya"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- Admin: Verifikasi -->
+    <section id="sec-admin-verifikasi" class="app-section" data-admin="1">
+      <p class="eyebrow">Manajemen pendaftaran</p>
+      <div class="page-head"><div><h2 class="page-title">Verifikasi pembayaran</h2><p class="page-sub">Tinjau bukti transfer peserta dan aktifkan akses jalur belajar</p></div><span class="muted" id="admin-waktu"></span></div>
+      <div class="stat-grid">
+        <div class="panel stat-card"><span class="stat-label">Menunggu verifikasi</span><span class="stat-num warn mono" id="st-menunggu">0</span></div>
+        <div class="panel stat-card"><span class="stat-label">Disetujui hari ini</span><span class="stat-num ok mono" id="st-hariini">0</span></div>
+        <div class="panel stat-card"><span class="stat-label">Total pendaftar</span><span class="stat-num mono" id="st-total">0</span></div>
+      </div>
+      <details class="panel wa-config-panel" id="panel-wa-config">
+        <summary class="wa-config-sum">
+          <span class="wa-config-title"><svg class="ic"><use href="#i-chat"/></svg> Pengaturan konfirmasi WA (Fonnte)</span>
+          <span class="wa-config-right"><span class="badge badge-neutral" id="wa-status-badge">Memuat…</span><svg class="ic wa-chev"><use href="#i-chev-d"/></svg></span>
+        </summary>
+        <form id="form-wa-konfig" class="form-grid wa-config-form" novalidate>
+          <label class="field">
+            <span>Konfirmasi WA otomatis</span>
+            <select id="wa-aktif">
+              <option value="YA">Aktif (kirim otomatis saat disetujui)</option>
+              <option value="TIDAK">Nonaktif</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Token API Fonnte <span class="muted mono" id="wa-token-info"></span></span>
+            <input type="password" id="wa-token" placeholder="Kosongkan jika tidak diubah" autocomplete="off">
+          </label>
+          <label class="field">
+            <span>Link grup WhatsApp</span>
+            <input type="url" id="wa-group-link" placeholder="https://chat.whatsapp.com/...">
+          </label>
+          <label class="field">
+            <span>Link login portal (opsional)</span>
+            <input type="url" id="wa-portal-url" placeholder="Otomatis pakai APP_URL">
+          </label>
+          <div class="field span-2 wa-config-actions">
+            <button type="button" class="btn btn-danger-outline" id="btn-hapus-token-wa" hidden><svg class="ic"><use href="#i-trash"/></svg> Hapus token</button>
+            <button type="button" class="btn btn-secondary" id="btn-uji-wa"><svg class="ic"><use href="#i-send"/></svg> Kirim WA uji coba</button>
+            <button type="submit" class="btn btn-primary" id="btn-simpan-wa"><svg class="ic"><use href="#i-save"/></svg> Simpan pengaturan</button>
+          </div>
+          <p id="wa-konfig-hasil" class="form-hint span-2" hidden></p>
+        </form>
+      </details>
+      <div class="panel toolbar">
+        <div class="search-box"><svg class="ic"><use href="#i-search"/></svg><input type="search" id="fq-pembayaran" placeholder="Cari nama, email, atau kode" aria-label="Cari pembayaran"></div>
+        <div class="filter-pills" id="filter-pembayaran">
+          <button type="button" class="pill active" data-filter="SEMUA">Semua</button>
+          <button type="button" class="pill" data-filter="Menunggu">Menunggu</button>
+          <button type="button" class="pill" data-filter="Terverifikasi">Disetujui</button>
+          <button type="button" class="pill" data-filter="Ditolak">Ditolak</button>
+        </div>
+      </div>
+      <div class="panel table-panel">
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>Waktu</th><th>Peserta</th><th>Jalur</th><th class="num-col">Nominal</th><th>Bukti</th><th>Kode &amp; WA</th><th class="act-col">Aksi</th></tr></thead>
+          <tbody id="tbody-pembayaran"></tbody>
+        </table></div>
+      </div>
+    </section>
+
+    <!-- Admin: Kode Redeem -->
+    <section id="sec-admin-kode" class="app-section" data-admin="1">
+      <div class="page-head"><div><h2 class="page-title">Kode redeem</h2><p class="page-sub">Buat hingga 500 kode 8 karakter per batch</p></div></div>
+      <div class="panel">
+        <h4>Buat kode baru</h4>
+        <form id="form-kode-batch" class="form-grid form-row-4" novalidate>
+          <label class="field"><span>Jalur</span><select id="kb-jalur"></select></label>
+          <label class="field"><span>Jumlah</span><input type="number" id="kb-jumlah" min="1" max="500" value="20"></label>
+          <label class="field"><span>Kadaluarsa (opsional)</span><input type="date" id="kb-kadaluarsa"></label>
+          <div class="field align-end"><button type="submit" class="btn btn-primary"><svg class="ic"><use href="#i-ticket"/></svg> Buat kode</button></div>
+        </form>
+        <div id="kode-hasil" class="kode-hasil" hidden></div>
+      </div>
+      <div class="panel table-panel mt-lg">
+        <div class="toolbar-row"><div class="search-box"><svg class="ic"><use href="#i-search"/></svg><input type="search" id="fq-kode" placeholder="Cari kode atau email"></div></div>
+        <div class="table-wrap"><table class="table"><thead><tr><th>Kode</th><th>Jalur</th><th>Status</th><th>Pemilik</th><th>Klaim</th><th>Aksi</th></tr></thead><tbody id="tbody-kode"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- Admin: Pengguna -->
+    <section id="sec-admin-pengguna" class="app-section" data-admin="1">
+      <div class="page-head"><div><h2 class="page-title">Pengguna</h2><p class="page-sub">Kelola peran dan status akun peserta</p></div></div>
+      <div class="panel table-panel">
+        <div class="toolbar-row"><div class="search-box"><svg class="ic"><use href="#i-search"/></svg><input type="search" id="fq-pengguna" placeholder="Cari nama atau email"></div></div>
+        <div class="table-wrap"><table class="table"><thead><tr><th>Pengguna</th><th>No. WA</th><th>Peran</th><th>Status</th><th>Terdaftar</th></tr></thead><tbody id="tbody-pengguna"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- Admin: Konten -->
+    <section id="sec-admin-konten" class="app-section" data-admin="1">
+      <div class="page-head"><div><h2 class="page-title">Kelola konten</h2><p class="page-sub">Kelola jalur, modul materi, dan pengumuman</p></div></div>
+      <div class="panel">
+        <h4>Tambah atau ubah materi</h4>
+        <form id="form-materi" class="form-grid" novalidate>
+          <label class="field"><span>Jalur</span><select id="mt-jalur"></select></label>
+          <label class="field"><span>Judul</span><input type="text" id="mt-judul" placeholder="Modul 3 — Membaca Spreadsheet"></label>
+          <label class="field"><span>Tipe</span><select id="mt-tipe"><option value="Video">Video</option><option value="PDF">PDF</option><option value="Teks">Teks</option></select></label>
+          <label class="field"><span>Provider</span><select id="mt-provider"><option value="YouTube">YouTube</option><option value="Drive">Google Drive</option></select></label>
+          <label class="field"><span>ID Video YouTube / File ID Drive</span><input type="text" id="mt-sumber" placeholder="ID atau URL"></label>
+          <label class="field"><span>Durasi (menit)</span><input type="number" id="mt-durasi" min="0" value="10"></label>
+          <label class="field span-2"><span>Deskripsi</span><textarea id="mt-deskripsi" rows="2"></textarea></label>
+          <div class="field align-end span-2"><button type="submit" class="btn btn-primary">Simpan materi</button></div>
+        </form>
+      </div>
+      <div class="panel table-panel mt-lg">
+        <div class="table-head-bar"><h4>Daftar materi</h4></div>
+        <div class="table-wrap"><table class="table"><thead><tr><th>Urutan</th><th>Judul</th><th>Jalur</th><th>Tipe</th><th>Provider</th></tr></thead><tbody id="tbody-admin-materi"></tbody></table></div>
+      </div>
+    </section>
+
+    </main>
+  </div>
+
+  <!-- Bottom nav mobile -->
+  <nav class="bottom-nav" id="bottom-nav">
+    <button type="button" class="bn-link active" data-nav="beranda"><svg class="ic"><use href="#i-home"/></svg><span>Beranda</span></button>
+    <button type="button" class="bn-link" data-nav="jalur"><svg class="ic"><use href="#i-book"/></svg><span>Jalur belajar</span></button>
+    <button type="button" class="bn-link" data-nav="materi"><svg class="ic"><use href="#i-play"/></svg><span>Materi saya</span></button>
+    <button type="button" class="bn-link" data-nav="pengumuman"><svg class="ic"><use href="#i-megaphone"/></svg><span>Pengumuman</span></button>
+  </nav>
+</div>
+<!-- ===== AKHIR BLOK: APP SHELL ===== -->
+
+<!-- Panel samping: periksa bukti pembayaran -->
+<div id="modal-bukti" class="drawer" hidden>
+  <div class="drawer-backdrop" data-close-modal></div>
+  <aside class="drawer-card" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div class="drawer-head">
+      <h4 id="drawer-title">Periksa bukti pembayaran</h4>
+      <button type="button" class="icon-btn" data-close-modal aria-label="Tutup"><svg class="ic"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="drawer-body">
+      <div class="drawer-img"><img id="modal-bukti-img" alt="Bukti pembayaran" hidden><p class="muted" id="drawer-img-msg">Memuat bukti…</p></div>
+      <dl class="drawer-detail" id="drawer-detail"></dl>
+      <label class="field"><span>Catatan admin</span><textarea id="drawer-catatan" rows="3" placeholder="Wajib diisi jika menolak pembayaran (min. 10 karakter)"></textarea></label>
+    </div>
+    <div class="drawer-foot">
+      <div class="drawer-actions" id="drawer-actions-menunggu">
+        <button type="button" class="btn btn-danger-outline" id="drawer-tolak"><svg class="ic"><use href="#i-x"/></svg> Tolak</button>
+        <button type="button" class="btn btn-primary" id="drawer-setuju"><svg class="ic"><use href="#i-check-circle"/></svg> Setujui</button>
+      </div>
+      <button type="button" class="btn btn-secondary btn-block" id="drawer-kirim-wa" hidden><svg class="ic"><use href="#i-send"/></svg> Kirim ulang WA</button>
+    </div>
+  </aside>
+</div>
+
+<div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+<script>window.__OAUTH_BOOT__ = <?!= typeof oauthBootJson !== 'undefined' ? oauthBootJson : '{}' ?>;</script>
+<?!= include('JavaScript'); ?>
+</body>
+</html>
