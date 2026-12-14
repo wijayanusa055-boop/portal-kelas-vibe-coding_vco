@@ -551,12 +551,79 @@ function renderBeranda() {
   renderGrid('grid-jalur', AppState.jalur);
 }
 
-function thumbJalur(j) {
-  const ikon = '<svg class="ic"><use href="#i-book"/></svg>';
-  if (j.ThumbnailURL && /^https?:\/\//i.test(String(j.ThumbnailURL))) {
-    return '<div class="kartu-thumb">' + ikon + '<img src="' + esc(j.ThumbnailURL) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></div>';
+function visualJalur_(j, idx) {
+  const key = ((j.Slug || '') + ' ' + (j.Nama || '')).toLowerCase();
+  const no = String((idx || 0) + 1).padStart(2, '0');
+  const tag = '<span class="kt-no mono">' + no + '</span>';
+
+  if (/paket|lengkap|semua|bundle/.test(key)) {
+    return tag +
+      '<div class="kt-scene kt-deck" aria-hidden="true">' +
+        '<div class="kt-deck-card kt-deck-back2"><span class="mono">03</span></div>' +
+        '<div class="kt-deck-card kt-deck-back1"><span class="mono">02</span></div>' +
+        '<div class="kt-deck-card kt-deck-front">' +
+          '<div class="kt-deck-top"><span class="kt-mark"><svg class="ic"><use href="#i-logo"/></svg></span><span class="mono">01–03</span></div>' +
+          '<div class="kt-lines"><span></span><span class="short"></span></div>' +
+          '<div class="kt-deck-foot mono">Semua jalur</div>' +
+        '</div>' +
+      '</div>';
   }
-  return '<div class="kartu-thumb">' + ikon + '</div>';
+
+  if (/video|konten|kreator|edit/.test(key)) {
+    return tag +
+      '<div class="kt-scene kt-video" aria-hidden="true">' +
+        '<div class="kt-monitor">' +
+          '<div class="kt-mon-grid"></div>' +
+          '<span class="kt-mon-play"><svg class="ic"><use href="#i-play"/></svg></span>' +
+          '<span class="kt-mon-tc mono">04:18</span>' +
+        '</div>' +
+        '<div class="kt-timeline">' +
+          '<div class="kt-wave"><i></i><i class="t"></i><i></i><i class="h"></i><i></i><i class="h"></i><i class="t"></i><i></i><i class="h"></i><i></i><i></i><i class="t"></i></div>' +
+          '<span class="kt-playhead"></span>' +
+        '</div>' +
+      '</div>';
+  }
+
+  if (/landing|web|site|html|css/.test(key)) {
+    return tag +
+      '<div class="kt-scene kt-browser" aria-hidden="true">' +
+        '<div class="kt-br-top"><span></span><span></span><span></span><span class="kt-br-url mono">/index.html</span></div>' +
+        '<div class="kt-br-body">' +
+          '<div class="kt-br-left"><i class="b1"></i><i class="b2"></i><i class="b3"></i><span class="kt-br-cta"></span></div>' +
+          '<div class="kt-br-right"><div class="kt-br-glyph mono">{}<br>&lt;/&gt;<br>::#</div></div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  if (/script|apps|sheet|gas/.test(key)) {
+    return tag +
+      '<div class="kt-scene kt-gas" aria-hidden="true">' +
+        '<div class="kt-sheet">' +
+          '<div class="kt-sh-head mono">Sheets</div>' +
+          '<div class="kt-sh-grid"><i></i><i class="act"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>' +
+        '</div>' +
+        '<div class="kt-editor">' +
+          '<div class="kt-ed-head mono"><span class="kt-ed-dot"></span>Code.gs</div>' +
+          '<div class="kt-ed-code mono"><span>doGet()</span><span class="hi">getValues()</span><span>/exec</span></div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  return tag +
+    '<div class="kt-scene kt-default" aria-hidden="true">' +
+      '<div class="kt-def-card">' +
+        '<div class="kt-deck-top"><span class="kt-mark"><svg class="ic"><use href="#i-book"/></svg></span><span class="mono">Modul</span></div>' +
+        '<div class="kt-lines"><span></span><span class="short"></span></div>' +
+      '</div>' +
+    '</div>';
+}
+
+function thumbJalur(j, idx) {
+  const vis = visualJalur_(j, idx);
+  if (j.ThumbnailURL && /^https?:\/\//i.test(String(j.ThumbnailURL))) {
+    return '<div class="kartu-thumb">' + vis + '<img src="' + esc(j.ThumbnailURL) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></div>';
+  }
+  return '<div class="kartu-thumb">' + vis + '</div>';
 }
 
 function renderGrid(wrapperId, jalur) {
@@ -565,7 +632,7 @@ function renderGrid(wrapperId, jalur) {
   const count = $('text-jalur-count');
   if (count) count.textContent = (jalur.length || 0) + ' jalur';
   if (!jalur.length) { wrap.innerHTML = '<div class="panel"><p class="muted">Belum ada jalur yang tersedia.</p></div>'; return; }
-  wrap.innerHTML = jalur.map(function (j) {
+  wrap.innerHTML = jalur.map(function (j, idx) {
     const dimiliki = !!j.Dimiliki;
     const badge = dimiliki
       ? '<span class="badge badge-ok kartu-badge"><span class="status-dot" aria-hidden="true"></span>Sudah diakses</span>'
@@ -574,7 +641,7 @@ function renderGrid(wrapperId, jalur) {
       ? '<button type="button" class="btn btn-primary btn-block" data-buka-jalur="' + esc(j.JalurID) + '">Buka jalur</button>'
       : '<button type="button" class="btn btn-secondary btn-block" data-lihat-jalur="' + esc(j.JalurID) + '">Lihat detail</button>';
     return '<article class="kartu-jalur">' +
-      thumbJalur(j) +
+      thumbJalur(j, idx) +
       '<div class="kartu-body">' + badge +
       '<div class="kartu-title">' + esc(j.Nama) + '</div>' +
       '<div class="kartu-desc">' + esc(j.DeskripsiSingkat || '') + '</div>' +
@@ -636,7 +703,7 @@ function renderMateriTerbaru() {
     return;
   }
   wrap.innerHTML = items.map(function (x) {
-    return '<div class="item-terbaru"><div class="item-thumb"><svg class="ic"><use href="#i-play"/></svg></div>' +
+    return '<div class="item-terbaru"><div class="item-thumb" aria-hidden="true"><span class="it-play"><svg class="ic"><use href="#i-play"/></svg></span><span class="it-dur mono">' + (x.DurasiMenit || 0) + 'm</span></div>' +
       '<div class="item-body"><div class="item-meta"><span class="badge badge-neutral">' + esc(x.NamaJalur || x.JalurID) + '</span><span class="meta-inline mono"><svg class="ic"><use href="#i-clock"/></svg>' + (x.DurasiMenit || 0) + ' mnt</span></div>' +
       '<div class="item-title">' + esc(x.Judul) + '</div></div>' +
       '<button type="button" class="btn btn-secondary" data-buka-jalur="' + esc(x.JalurID) + '" data-buka-materi="' + esc(x.MateriID || '') + '">Lanjut belajar <svg class="ic"><use href="#i-arrow-r"/></svg></button></div>';
