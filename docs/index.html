@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portal Belajar Vibe Coding — Aplikasi Apps Script, Website, dan Konten Video</title>
+  <meta name="description" content="Belajar mandiri membangun aplikasi Google Apps Script, landing page, website statis, dan konten video dalam satu portal belajar.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --surface-low: #F1F5F9;
+      --surface-hover: #E9EFF5;
+
+      --text: #0F172A;
+      --text-secondary: #334155;
+      --muted: #64748B;
+
+      --primary: #0F766E;
+      --primary-hover: #115E59;
+      --primary-soft: rgba(15, 118, 110, .09);
+      --primary-on-soft: #0F766E;
+      --focus-ring: rgba(15, 118, 110, .35);
+
+      --success: #15803D;
+      --success-soft: rgba(21, 128, 61, .10);
+
+      --border: rgba(15, 23, 42, .09);
+      --border-strong: rgba(15, 23, 42, .16);
+
+      --shadow-rest: 0 1px 2px rgba(15, 23, 42, .04);
+      --shadow-window: 0 16px 48px rgba(15, 23, 42, .08), 0 1px 3px rgba(15, 23, 42, .04);
+
+      --radius-tag: 6px;
+      --radius-ctrl: 8px;
+      --radius-card: 12px;
+      --radius-panel: 16px;
+
+      --ease: cubic-bezier(.22, 1, .36, 1);
+      --t-fast: 150ms;
+      --t-med: 220ms;
+
+      --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    html, body { max-width: 100%; overflow-x: clip; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; }
+    h1, h2, h3, h4, p { margin: 0; }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .ic { width: 16px; height: 16px; flex: none; display: inline-block; }
+
+    .container {
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 32px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 44px; padding: 8px 20px; border-radius: var(--radius-ctrl);
+      border: 1px solid transparent; font-size: 14px; font-weight: 500; line-height: 1.25;
+      cursor: pointer; white-space: nowrap;
+      transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+    }
+    .btn:active { transform: scale(.98); }
+    .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .btn-primary { background: var(--primary); color: #FFFFFF; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border-strong); }
+    .btn-secondary:hover { background: var(--surface-low); }
+    .btn-sm { min-height: 36px; padding: 8px 16px; font-size: 13px; }
+
+    /* Navigation */
+    .site-header {
+      position: sticky; top: 0; z-index: 30;
+      background: rgba(248, 250, 252, .88);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-bar {
+      height: 64px;
+      display: flex; align-items: center; justify-content: space-between; gap: 24px;
+    }
+    .nav-left { display: flex; align-items: center; gap: 32px; min-width: 0; }
+    .brand {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 15px; font-weight: 600; color: var(--text); white-space: nowrap;
+    }
+    .brand:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; border-radius: var(--radius-tag); }
+    .brand-mark {
+      width: 28px; height: 28px; border-radius: var(--radius-tag);
+      background: var(--primary); color: #FFFFFF;
+      display: inline-flex; align-items: center; justify-content: center; flex: none;
+    }
+    .nav-links { display: flex; align-items: center; gap: 8px; }
+    .nav-links a {
+      padding: 8px 12px; border-radius: var(--radius-ctrl);
+      font-size: 14px; font-weight: 400; color: var(--text-secondary);
+      transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+    }
+    .nav-links a:hover { background: var(--surface-low); color: var(--text); }
+    .nav-links a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .nav-right { display: flex; align-items: center; gap: 16px; }
+    .nav-login {
+      font-size: 14px; font-weight: 500; color: var(--text-secondary);
+      padding: 8px; border-radius: var(--radius-tag);
+      transition: color var(--t-fast) var(--ease);
+    }
+    .nav-login:hover { color: var(--text); }
+    .nav-login:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+    .nav-menu-btn {
+      display: none; width: 36px; height: 36px; border: 1px solid var(--border-strong);
+      border-radius: var(--radius-ctrl); background: var(--surface); color: var(--text);
+      align-items: center; justify-content: center; cursor: pointer;
+    }
+    .mobile-menu {
+      display: none; border-top: 1px solid var(--border);
+      background: var(--surface); padding: 12px 16px 16px;
+    }
+    .mobile-menu.open { display: flex; flex-direction: column; gap: 4px; }
+    .mobile-menu a { padding: 10px 12px; border-radius: var(--radius-ctrl); font-size: 14px; color: var(--text-secondary); }
+    .mobile-menu a:hover { background: var(--surface-low); color: var(--text); }
+
+    /* Hero */
+    .hero { padding: 48px 0 0; overflow: hidden; }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
+      gap: 40px;
+      align-items: center;
+      padding-bottom: 48px;
+    }
+    .hero-copy { max-width: 580px; min-width: 0; }
+    .hero-kicker {
+      font-size: 13px; color: var(--muted); margin-bottom: 16px;
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .hero-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
+    .hero-title {
+      font-size: 52px; line-height: 1.08; font-weight: 500;
+      letter-spacing: -.025em; color: var(--text); margin-bottom: 20px;
+    }
+    .hero-sub {
+      font-size: 18px; line-height: 1.55; font-weight: 400;
+      color: var(--text-secondary); max-width: 34rem; margin-bottom: 32px;
+    }
+    .hero-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+    /* Hero Glyphs visual */
+    .glyph-stage {
+      position: relative;
+      min-width: 0; max-width: 100%;
+      height: 360px;
+      border-radius: var(--radius-panel);
+      overflow: hidden;
+    }
+    .glyph-canvas {
+      width: 100%; height: 100%; display: block;
+      -webkit-mask-image: radial-gradient(ellipse 88% 86% at 52% 50%, #000 58%, transparent 100%);
+      mask-image: radial-gradient(ellipse 88% 86% at 52% 50%, #000 58%, transparent 100%);
+    }
+    .callout {
+      position: absolute;
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-tag);
+      box-shadow: var(--shadow-rest);
+      font-size: 12px; font-weight: 500; color: var(--text);
+      pointer-events: none;
+    }
+    .callout-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--primary); }
+    .callout-1 { top: 40px; left: 24px; }
+    .callout-2 { top: 132px; right: 20px; }
+    .callout-3 { bottom: 44px; left: 56px; }
+
+    /* Interactive Portal Preview */
+    .preview-wrap {
+      padding-bottom: 80px;
+    }
+    .preview-shell {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-panel);
+      box-shadow: var(--shadow-window);
+      overflow: hidden;
+    }
+    .preview-chrome {
+      height: 40px;
+      padding: 0 16px;
+      background: var(--surface-low);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .chrome-dots { display: inline-flex; gap: 8px; }
+    .chrome-dots span { width: 8px; height: 8px; border-radius: 50%; background: rgba(15, 23, 42, .16); }
+    .chrome-url {
+      font-size: 12px; color: var(--muted);
+      background: var(--surface); border: 1px solid var(--border);
+      padding: 2px 12px; border-radius: var(--radius-tag);
+      min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .chrome-tag { font-size: 12px; color: var(--muted); }
+
+    .preview-app {
+      display: grid;
+      grid-template-columns: 200px minmax(0, 1fr);
+      background: var(--bg);
+    }
+    .pv-sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 16px 12px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .pv-sb-label { font-size: 11px; font-weight: 500; color: var(--muted); padding: 0 8px 8px; }
+    .pv-nav {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px; border-radius: var(--radius-ctrl);
+      font-size: 13px; color: var(--text-secondary);
+    }
+    .pv-nav .ic { color: var(--muted); }
+    .pv-nav.active { background: var(--primary-soft); color: var(--primary-on-soft); font-weight: 500; }
+    .pv-nav.active .ic { color: var(--primary-on-soft); }
+
+    .pv-main { padding: 20px; min-width: 0; }
+    .pv-grid > * { min-width: 0; }
+    .pv-bc { font-size: 12px; color: var(--muted); margin-bottom: 16px; display: flex; gap: 8px; flex-wrap: wrap; }
+    .pv-bc strong { color: var(--text); font-weight: 500; }
+    .pv-grid {
+      display: grid;
+      grid-template-columns: 224px minmax(0, 1fr) 216px;
+      gap: 16px;
+      align-items: start;
+    }
+    .pv-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      padding: 16px;
+    }
+    .pv-card-head {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+      padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--border);
+    }
+    .pv-card-head h4 { font-size: 13px; font-weight: 600; }
+    .pv-card-head span { font-size: 11px; color: var(--muted); }
+
+    .pv-silabus { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+    .pv-silabus button {
+      width: 100%; display: flex; align-items: flex-start; gap: 8px;
+      padding: 8px; border: 0; border-radius: var(--radius-ctrl);
+      background: transparent; color: var(--text-secondary);
+      font-size: 12px; line-height: 1.4; text-align: left; cursor: pointer;
+      transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+    }
+    .pv-silabus button:hover { background: var(--surface-low); color: var(--text); }
+    .pv-silabus button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+    .pv-silabus button.done .ic { color: var(--success); }
+    .pv-silabus button.current { background: var(--primary); color: #FFFFFF; font-weight: 500; }
+    .pv-silabus button.current .ic,
+    .pv-silabus button.current .mono { color: rgba(255, 255, 255, .85); }
+    .pv-silabus .mono { font-size: 11px; color: var(--muted); flex: none; margin-top: 1px; }
+
+    .pv-player-card { padding: 8px; border-radius: var(--radius-panel); margin-bottom: 12px; }
+    .pv-screen {
+      position: relative; aspect-ratio: 16 / 9; border-radius: var(--radius-ctrl);
+      background: #14171A; color: #E2E8F0; overflow: hidden;
+      padding: 16px; display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .pv-code-head {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; color: #94A3B8;
+    }
+    .pv-code-body {
+      font-size: 12px; line-height: 1.65; color: #CBD5E1; margin: 8px 0;
+      white-space: pre-wrap; overflow-wrap: anywhere; overflow: hidden;
+    }
+    .pv-code-body .kw { color: #5EEAD4; }
+    .pv-code-body .cm { color: #64748B; }
+    .pv-player-foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .pv-durasi {
+      font-size: 11px; color: #FFFFFF; background: rgba(255, 255, 255, .12);
+      padding: 2px 8px; border-radius: var(--radius-tag);
+    }
+    .pv-hint-note { font-size: 11px; color: #94A3B8; }
+
+    .pv-meta-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .pv-tag {
+      display: inline-flex; align-items: center; padding: 2px 8px;
+      border-radius: var(--radius-tag); background: var(--primary-soft);
+      color: var(--primary-on-soft); font-size: 11px; font-weight: 500;
+    }
+    .pv-lesson-title { font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+    .pv-lesson-desc { font-size: 13px; color: var(--text-secondary); line-height: 1.5; }
+
+    .pv-prog-head { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    .pv-prog-sub { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+    .pv-prog-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; }
+    .pv-prog-pct { color: var(--primary); font-weight: 500; }
+    .pv-track { height: 8px; background: var(--surface-low); border-radius: 999px; overflow: hidden; margin-bottom: 16px; }
+    .pv-fill {
+      width: 100%; height: 100%; background: var(--primary); border-radius: 999px;
+      transform-origin: left center; transition: transform var(--t-med) var(--ease);
+    }
+    .pv-btn-done {
+      width: 100%; min-height: 36px; padding: 8px 12px; border-radius: var(--radius-ctrl);
+      border: 0; background: var(--primary); color: #FFFFFF;
+      font-size: 12px; font-weight: 500; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      transition: background-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+    }
+    .pv-btn-done:hover { background: var(--primary-hover); }
+    .pv-btn-done:active { transform: scale(.98); }
+    .pv-btn-done:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+    /* Sections */
+    .section { padding: 80px 0; border-top: 1px solid var(--border); }
+    .section-head { max-width: 600px; margin-bottom: 40px; }
+    .section-eyebrow { font-size: 13px; font-weight: 500; color: var(--primary); margin-bottom: 8px; }
+    .section-title { font-size: 32px; line-height: 1.18; font-weight: 500; color: var(--text); margin-bottom: 12px; }
+    .section-desc { font-size: 15px; color: var(--text-secondary); }
+
+    /* Tracks — varied grid rhythm (3 single tracks + 1 wide full bundle) */
+    .tracks-top {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .track-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      padding: 24px;
+      display: flex; flex-direction: column; gap: 12px;
+      box-shadow: var(--shadow-rest);
+      transition: border-color var(--t-fast) var(--ease);
+    }
+    .track-card:hover { border-color: var(--border-strong); }
+    .track-top-meta {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 12px; color: var(--muted);
+    }
+    .track-level {
+      padding: 2px 8px; border-radius: var(--radius-tag);
+      background: var(--surface-low); color: var(--text-secondary);
+      border: 1px solid var(--border); font-weight: 500;
+    }
+    .track-title { font-size: 18px; line-height: 1.3; font-weight: 600; color: var(--text); }
+    .track-desc { font-size: 14px; color: var(--text-secondary); flex: 1; }
+    .track-topics {
+      list-style: none; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--text-secondary);
+    }
+    .track-topics li { display: flex; align-items: flex-start; gap: 8px; }
+    .track-topics .ic { color: var(--muted); margin-top: 2px; }
+    .track-foot {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+      padding-top: 16px; margin-top: 4px; border-top: 1px solid var(--border);
+    }
+    .track-price { font-size: 20px; font-weight: 500; color: var(--text); }
+    .track-dur { font-size: 12px; color: var(--muted); }
+
+    .bundle-card {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-left: 3px solid var(--primary);
+      border-radius: var(--radius-card);
+      padding: 24px 28px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 24px;
+      align-items: center;
+      box-shadow: var(--shadow-rest);
+    }
+    .bundle-meta { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }
+    .bundle-tag {
+      padding: 2px 8px; border-radius: var(--radius-tag);
+      background: var(--primary-soft); color: var(--primary-on-soft);
+      font-size: 12px; font-weight: 500;
+    }
+    .bundle-title { font-size: 20px; font-weight: 600; margin-bottom: 8px; }
+    .bundle-desc { font-size: 14px; color: var(--text-secondary); max-width: 640px; }
+    .bundle-right {
+      display: flex; flex-direction: column; align-items: flex-end; gap: 12px;
+    }
+    .bundle-price { font-size: 28px; line-height: 1; font-weight: 500; color: var(--text); }
+    .bundle-note { font-size: 12px; color: var(--muted); }
+
+    /* Steps */
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 24px;
+    }
+    .step-item {
+      padding-top: 20px;
+      border-top: 1px solid var(--border-strong);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .step-no { font-size: 13px; font-weight: 500; color: var(--primary); }
+    .step-title { font-size: 17px; font-weight: 600; color: var(--text); }
+    .step-desc { font-size: 14px; color: var(--text-secondary); }
+    .step-code {
+      align-self: flex-start;
+      padding: 4px 12px; border-radius: var(--radius-tag);
+      background: var(--surface); border: 1px solid var(--border-strong);
+      font-size: 12px; color: var(--text);
+    }
+
+    /* Closing CTA & Footer */
+    .cta-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-panel);
+      padding: 40px;
+      display: flex; align-items: center; justify-content: space-between; gap: 32px; flex-wrap: wrap;
+      box-shadow: var(--shadow-rest);
+    }
+    .cta-copy { max-width: 560px; }
+    .cta-title { font-size: 28px; line-height: 1.2; font-weight: 500; margin-bottom: 8px; }
+    .cta-desc { font-size: 15px; color: var(--text-secondary); }
+
+    .site-footer {
+      border-top: 1px solid var(--border);
+      padding: 32px 0;
+      font-size: 13px; color: var(--muted);
+    }
+    .footer-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    }
+    .footer-links { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+    .footer-links a:hover { color: var(--text); }
+
+    /* Responsive */
+    @media (max-width: 1023px) {
+      .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+      .hero-title { font-size: 44px; }
+      .glyph-stage { height: 280px; min-width: 0; }
+      .preview-app { grid-template-columns: minmax(0, 1fr); }
+      .pv-sidebar { display: none; }
+      .pv-grid { grid-template-columns: minmax(0, 1fr); }
+      .tracks-top { grid-template-columns: minmax(0, 1fr); }
+      .bundle-card { grid-template-columns: minmax(0, 1fr); }
+      .bundle-right { align-items: flex-start; }
+      .steps-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 767px) {
+      .container { padding: 0 16px; }
+      .nav-bar { gap: 12px; }
+      .nav-left { gap: 12px; }
+      .brand { font-size: 14px; }
+      .nav-links, .nav-login, .nav-right .btn-primary { display: none; }
+      .nav-menu-btn { display: inline-flex; }
+      .hero { padding-top: 28px; }
+      .hero-title { font-size: 34px; line-height: 1.1; }
+      .hero-sub { font-size: 15px; margin-bottom: 24px; }
+      .glyph-stage { height: 248px; }
+      .callout { font-size: 11px; padding: 4px 8px; }
+      .callout-1 { top: 16px; left: 8px; }
+      .callout-2 { top: 104px; right: 8px; }
+      .callout-3 { bottom: 20px; left: 16px; }
+      .pv-main { padding: 12px; }
+      .section { padding: 56px 0; }
+      .section-title { font-size: 26px; }
+      .bundle-card { padding: 20px; }
+      .cta-panel { padding: 24px; }
+      .cta-title { font-size: 22px; }
+      .chrome-tag { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M8 6 3 12l5 6M16 6l5 6-5 6M13 4l-2 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19a2 2 0 0 1 2-2h13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+  <symbol id="i-megaphone" viewBox="0 0 24 24"><path d="M3 10v4l4 1 10 5V4L7 9zM17 8a3 3 0 0 1 0 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-arrow-r" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m8 12 3 3 5-6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-play-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 8.5v7l6-3.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+  <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+</svg>
+
+<header class="site-header">
+  <div class="container nav-bar">
+    <div class="nav-left">
+      <a href="#atas" class="brand">
+        <span class="brand-mark"><svg class="ic"><use href="#i-logo"/></svg></span>
+        <span>Portal Belajar Vibe Coding</span>
+      </a>
+      <nav class="nav-links" aria-label="Navigasi utama">
+        <a href="#pratinjau">Pratinjau</a>
+        <a href="#jalur">Jalur belajar</a>
+        <a href="#alur">Cara bergabung</a>
+      </nav>
+    </div>
+    <div class="nav-right">
+      <a href="https://script.google.com/macros/s/AKfycbzElxXK193AWyvEnVnU91Zc100mmVDhOIMeB72VpqeOxIEHMb2ot6D1hv1MVaX8ZTb5/exec" class="nav-login">Masuk</a>
+      <a href="https://script.google.com/macros/s/AKfycbzElxXK193AWyvEnVnU91Zc100mmVDhOIMeB72VpqeOxIEHMb2ot6D1hv1MVaX8ZTb5/exec" class="btn btn-primary btn-sm">Buka portal</a>
+      <button type="button" class="nav-menu-btn" id="btn-nav-toggle" aria-label="Buka menu" aria-expanded="false"><svg class="ic"><use href="#i-menu"/></svg></button>
+    </div>
+  </div>
+  <nav class="mobile-menu" id="mobile-menu" aria-label="Navigasi mobile">
+    <a href="#pratinjau">Pratinjau</a>
+    <a href="#jalur">Jalur belajar</a>
+    <a href="#alur">Cara bergabung</a>
+    <a href="https://script.google.com/macros/s/AKfycbzElxXK193AWyvEnVnU91Zc100mmVDhOIMeB72VpqeOxIEHMb2ot6D1hv1MVaX8ZTb5/exec">Masuk ke portal</a>
+  </nav>
+</header>
+
+<main id="atas">
+  <section class="hero">
+    <div class="container">
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <div class="hero-kicker"><span class="hero-dot" aria-hidden="true"></span><span>Kursus mandiri Google Apps Script, website, dan video</span></div>
+          <h1 class="hero-title">Bangun aplikasi,<br>website, dan video</h1>
+          <p class="hero-sub">Belajar praktik lewat modul video dan berkas latihan dalam satu portal, tanpa biaya sewa server</p>
+          <div class="hero-actions">
+            <a href="https://script.google.com/macros/s/AKfycbzElxXK193AWyvEnVnU91Zc100mmVDhOIMeB72VpqeOxIEHMb2ot6D1hv1MVaX8ZTb5/exec" class="btn btn-primary">Buka portal <svg class="ic"><use href="#i-arrow-r"/></svg></a>
+            <a href="#jalur" class="btn btn-secondary">Lihat jalur belajar</a>
+          </div>
+        </div>
+
+        <div class="glyph-stage" aria-label="Ilustrasi jendela kode dan lapisan aplikasi dalam karakter pemrograman">
+          <canvas id="glyph-canvas" class="glyph-canvas"></canvas>
+          <span class="callout callout-1 mono"><span class="callout-dot" aria-hidden="true"></span>Sheets + Apps Script</span>
+          <span class="callout callout-2 mono"><span class="callout-dot" aria-hidden="true"></span>QRIS → WA otomatis</span>
+          <span class="callout callout-3 mono"><span class="callout-dot" aria-hidden="true"></span>Kode K7X2M9QR</span>
+        </div>
+      </div>
+
+      <!-- Pratinjau interaktif portal asli -->
+      <div id="pratinjau" class="preview-wrap">
+        <div class="preview-shell">
+          <div class="preview-chrome">
+            <div class="chrome-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+            <span class="chrome-url mono">script.google.com/macros/s/…/exec</span>
+            <span class="chrome-tag">Pratinjau interaktif</span>
+          </div>
+          <div class="preview-app">
+            <aside class="pv-sidebar" aria-hidden="true">
+              <div class="pv-sb-label">Menu utama</div>
+              <div class="pv-nav"><svg class="ic"><use href="#i-home"/></svg><span>Beranda</span></div>
+              <div class="pv-nav"><svg class="ic"><use href="#i-book"/></svg><span>Jalur belajar</span></div>
+              <div class="pv-nav active"><svg class="ic"><use href="#i-play"/></svg><span>Materi saya</span></div>
+              <div class="pv-nav"><svg class="ic"><use href="#i-megaphone"/></svg><span>Pengumuman</span></div>
+            </aside>
+            <div class="pv-main">
+              <div class="pv-bc">
+                <span>Beranda</span><span>/</span><span>Apps Script: Bikin Aplikasi Pertama</span><span>/</span><strong id="pv-bc-title">Membaca dan Menulis Spreadsheet</strong>
+              </div>
+              <div class="pv-grid">
+                <div class="pv-card">
+                  <div class="pv-card-head"><h4>Daftar modul</h4><span class="mono">4 pelajaran</span></div>
+                  <ul class="pv-silabus" id="pv-silabus"></ul>
+                </div>
+
+                <div>
+                  <div class="pv-card pv-player-card">
+                    <div class="pv-screen">
+                      <div class="pv-code-head mono"><span id="pv-file-name">Code.gs</span><span id="pv-mod-badge">Modul 03</span></div>
+                      <pre class="pv-code-body mono" id="pv-code-snippet"></pre>
+                      <div class="pv-player-foot">
+                        <span class="pv-durasi mono" id="pv-durasi">18:00</span>
+                        <span class="pv-hint-note">Klik modul di kiri untuk coba pratinjau</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="pv-card">
+                    <div class="pv-meta-row">
+                      <span class="pv-tag mono" id="pv-tag">Modul 03</span>
+                      <span class="mono" style="font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:4px"><svg class="ic"><use href="#i-clock"/></svg><span id="pv-mnt">18 mnt</span></span>
+                    </div>
+                    <h3 class="pv-lesson-title" id="pv-title">Membaca dan Menulis Spreadsheet</h3>
+                    <p class="pv-lesson-desc" id="pv-desc">Mengambil data massal dengan getValues() dan menulis ulang secara batch agar eksekusi tetap cepat.</p>
+                  </div>
+                </div>
+
+                <div class="pv-card">
+                  <div class="pv-prog-head">Progres belajar</div>
+                  <div class="pv-prog-sub">Apps Script: Bikin Aplikasi Pertama</div>
+                  <div class="pv-prog-row">
+                    <span>Selesai <span class="mono" id="pv-prog-count">2/4</span></span>
+                    <span class="pv-prog-pct mono" id="pv-prog-pct">50%</span>
+                  </div>
+                  <div class="pv-track"><div class="pv-fill" id="pv-prog-bar" style="transform:scaleX(.5)"></div></div>
+                  <button type="button" class="pv-btn-done" id="pv-btn-done"><svg class="ic"><use href="#i-check-circle"/></svg><span id="pv-btn-label">Tandai selesai</span></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 Jalur Belajar -->
+  <section id="jalur" class="section">
+    <div class="container">
+      <div class="section-head">
+        <p class="section-eyebrow">Jalur belajar</p>
+        <h2 class="section-title">Pilih satu jalur atau buka seluruh materi sekaligus</h2>
+        <p class="section-desc">Setiap jalur berisi video terurut, berkas latihan PDF atau kode sumber, dan pencatatan progres per akun Google</p>
+      </div>
+
+      <div class="tracks-top">
+        <article class="track-card">
+          <div class="track-top-meta"><span class="mono">01</span><span class="track-level">Pemula</span></div>
+          <h3 class="track-title">Apps Script: Bikin Aplikasi Pertama</h3>
+          <p class="track-desc">Bangun aplikasi web berbasis Google Sheets tanpa biaya sewa server</p>
+          <ul class="track-topics">
+            <li><svg class="ic"><use href="#i-check"/></svg><span>Pengenalan editor dan struktur 4 berkas SPA</span></li>
+            <li><svg class="ic"><use href="#i-check"/></svg><span>Baca dan tulis Spreadsheet secara batch</span></li>
+            <li><svg class="ic"><use href="#i-check"/></svg><span>Deploy Web App dan manajemen akses</span></li>
+          </ul>
+          <div class="track-foot">
+            <span class="track-price mono">Rp 149.000</span>
+            <span class="track-dur mono">180 mnt</span>
+          </div>
+        </article>
+
+        <article class="track-card">
+          <div class="track-top-meta"><span class="mono">02</span><span class="track-level">Pemula</span></div>
+          <h3 class="track-title">Landing Page &amp; Website</h3>
+          <p class="track-desc">Susun struktur HTML, tata letak responsif, dan publikasi website statis</p>
+          <ul class="track-topics">
+            <li><svg class="ic"><use href="#i-check"/></svg><span>Anatomi halaman landing page yang terbaca jelas</span></li>
+            <li><svg class="ic"><use href="#i-check"/></svg><span>Layout hero dan grid responsif desktop ke ponsel</span></li>
+            <li><svg class="ic"><use href="#i-check"/></svg><span>Deploy website statis gratis ke GitHub Pages</span></li>
+          </ul>
+          <div class="track-foot">
+            <span class="track-price mono">Rp 149.000</span>
+            <span class="track-dur mono">150 mnt</span>
+          </div>
+        </article>
+
+        <article class="track-card">
+          <div class="track-top-meta"><span class="mono">03</span><span class="track-level">Menengah</span></div>
+          <h3 class="track-title">Konten Kreator Video</h3>
+          <p class="track-desc">Produksi dan distribusi video edukatif dari naskah hingga tayang</p>
+          <ul class="track-topics">
+            <li><svg class="ic"><use href="#i-check"/></svg><span>Menulis naskah video tutorial yang ringkas</span></li>
+            <li><svg class="ic"><use href="#i-check"/></svg><span>Rekam layar dan ponsel dengan audio bersih</span></li>
+            <li><svg class="ic"><use href="#i-check"/></svg><span>Alur sunting cepat dan publikasi teratur</span></li>
+          </ul>
+          <div class="track-foot">
+            <span class="track-price mono">Rp 249.000</span>
+            <span class="track-dur mono">210 mnt</span>
+          </div>
+        </article>
+      </div>
+
+      <article class="bundle-card">
+        <div>
+          <div class="bundle-meta">
+            <span class="bundle-tag">Akses semua jalur</span>
+            <span class="mono" style="font-size:12px;color:var(--muted)">01 + 02 + 03 · 540 mnt · Semua level</span>
+          </div>
+          <h3 class="bundle-title">Paket Lengkap Semua Jalur</h3>
+          <p class="bundle-desc">Buka seluruh materi Apps Script, Landing Page &amp; Website, dan Konten Kreator Video dalam satu akun Google tanpa batas waktu akses</p>
+        </div>
+        <div class="bundle-right">
+          <div class="bundle-price mono">Rp 399.000</div>
+          <span class="bundle-note">Hemat Rp 148.000 dibanding beli terpisah</span>
+          <a href="https://script.google.com/macros/s/AKfycbzElxXK193AWyvEnVnU91Zc100mmVDhOIMeB72VpqeOxIEHMb2ot6D1hv1MVaX8ZTb5/exec" class="btn btn-primary">Daftar lewat portal <svg class="ic"><use href="#i-arrow-r"/></svg></a>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- Alur Bergabung -->
+  <section id="alur" class="section">
+    <div class="container">
+      <div class="section-head">
+        <p class="section-eyebrow">Cara bergabung</p>
+        <h2 class="section-title">Dari login sampai buka materi dalam tiga langkah</h2>
+        <p class="section-desc">Pembayaran QRIS diverifikasi manual oleh admin agar setiap bukti transfer tercatat jelas dan transparan</p>
+      </div>
+
+      <div class="steps-grid">
+        <div class="step-item">
+          <span class="step-no mono">01</span>
+          <h3 class="step-title">Masuk dengan akun Google</h3>
+          <p class="step-desc">Klik tombol masuk di portal menggunakan akun Gmail Anda. Tidak perlu membuat kata sandi baru atau instal aplikasi tambahan.</p>
+        </div>
+        <div class="step-item">
+          <span class="step-no mono">02</span>
+          <h3 class="step-title">Bayar QRIS atau klaim kode</h3>
+          <p class="step-desc">Pilih jalur belajar lalu pindai QRIS dan unggah bukti transfer beserta nomor WhatsApp aktif. Jika sudah memiliki kode 8 karakter, langsung klaim di halaman Jalur belajar.</p>
+          <span class="step-code mono">K7X2M9QR</span>
+        </div>
+        <div class="step-item">
+          <span class="step-no mono">03</span>
+          <h3 class="step-title">Terima kode di WA, langsung belajar</h3>
+          <p class="step-desc">Setelah admin menyetujui bukti bayar, kode redeem dan tautan grup WhatsApp kelas terkirim otomatis ke WhatsApp dan email Anda.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Penutup CTA -->
+  <section class="section">
+    <div class="container">
+      <div class="cta-panel">
+        <div class="cta-copy">
+          <h2 class="cta-title">Siap mulai praktik di portal belajar</h2>
+          <p class="cta-desc">Masuk dengan akun Google untuk melihat katalog lengkap, klaim kode redeem, atau menyelesaikan pendaftaran jalur pilihan Anda</p>
+        </div>
+        <a href="https://script.google.com/macros/s/AKfycbzElxXK193AWyvEnVnU91Zc100mmVDhOIMeB72VpqeOxIEHMb2ot6D1hv1MVaX8ZTb5/exec" class="btn btn-primary">Buka portal <svg class="ic"><use href="#i-arrow-r"/></svg></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-row">
+    <span>Portal Belajar Vibe Coding · Berjalan di Google Apps Script</span>
+    <div class="footer-links">
+      <a href="#pratinjau">Pratinjau</a>
+      <a href="#jalur">Jalur belajar</a>
+      <a href="#alur">Cara bergabung</a>
+      <a href="https://script.google.com/macros/s/AKfycbzElxXK193AWyvEnVnU91Zc100mmVDhOIMeB72VpqeOxIEHMb2ot6D1hv1MVaX8ZTb5/exec">Masuk portal</a>
+    </div>
+  </div>
+</footer>
+<script>
+(function () {
+  // 1. Mobile navigation toggle
+  const btnNav = document.getElementById('btn-nav-toggle');
+  const mobileMenu = document.getElementById('mobile-menu');
+  if (btnNav && mobileMenu) {
+    btnNav.addEventListener('click', function () {
+      const open = mobileMenu.classList.toggle('open');
+      btnNav.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    mobileMenu.querySelectorAll('a').forEach(function (a) {
+      a.addEventListener('click', function () {
+        mobileMenu.classList.remove('open');
+        btnNav.setAttribute('aria-expanded', 'false');
+      });
+    });
+  }
+
+  // 2. Interactive Portal Belajar Preview
+  const lessons = [
+    {
+      no: '01', file: 'Code.gs', durasi: '12:00', mnt: '12 mnt',
+      title: 'Pengenalan Google Apps Script',
+      desc: 'Memahami alur kerja editor Apps Script, deployment Web App, dan struktur 4 berkas SPA modular.',
+      code: '<span class="cm">// Entry point Web App HtmlService</span>\n<span class="kw">function</span> doGet() {\n  <span class="kw">return</span> HtmlService\n    .createTemplateFromFile(\'Index\')\n    .evaluate()\n    .setTitle(\'Portal Belajar\');\n}'
+    },
+    {
+      no: '02', file: 'Index.html', durasi: '15:00', mnt: '15 mnt',
+      title: 'Struktur Dasar & Editor',
+      desc: 'Memisahkan markup HTML, token Stylesheet, dan JavaScript agar mudah dirawat saat fitur berkembang.',
+      code: '<span class="cm">// Memuat CSS & JS modular di server GAS</span>\n<span class="kw">function</span> include(nama) {\n  <span class="kw">return</span> HtmlService\n    .createHtmlOutputFromFile(nama)\n    .getContent();\n}'
+    },
+    {
+      no: '03', file: 'Code.gs', durasi: '18:00', mnt: '18 mnt',
+      title: 'Membaca dan Menulis Spreadsheet',
+      desc: 'Mengambil data massal dengan getValues() dan menulis ulang secara batch agar eksekusi tetap cepat.',
+      code: '<span class="cm">// Baca satu rentang sekaligus (0 loop I/O)</span>\n<span class="kw">const</span> sh = SpreadsheetApp.getActive()\n  .getSheetByName(\'Jalur\');\n<span class="kw">const</span> [header, ...rows] = sh\n  .getDataRange().getValues();\n<span class="kw">return</span> rows.map(r => toObj(header, r));'
+    },
+    {
+      no: '04', file: 'Code.gs', durasi: '14:00', mnt: '14 mnt',
+      title: 'Otomasi Antrean WA & Kode Redeem',
+      desc: 'Menerbitkan kode 8 karakter saat verifikasi QRIS disetujui dan mengirim konfirmasi WhatsApp di latar belakang.',
+      code: '<span class="cm">// Kode unik 8 karakter tanpa huruf ambigu</span>\n<span class="kw">const</span> kode = buatKodeRedeem_(8);\nantreNotifWA_(peserta.noWa, {\n  kode: kode,\n  grup: konfig.waGroupLink\n});'
+    }
+  ];
+
+  const doneSet = { 0: true, 1: true };
+  let activeIdx = 2;
+
+  const listEl = document.getElementById('pv-silabus');
+  const btnDone = document.getElementById('pv-btn-done');
+
+  function renderPreview() {
+    const m = lessons[activeIdx];
+    document.getElementById('pv-bc-title').textContent = m.title;
+    document.getElementById('pv-file-name').textContent = m.file;
+    document.getElementById('pv-mod-badge').textContent = 'Modul ' + m.no;
+    document.getElementById('pv-code-snippet').innerHTML = m.code;
+    document.getElementById('pv-durasi').textContent = m.durasi;
+    document.getElementById('pv-tag').textContent = 'Modul ' + m.no;
+    document.getElementById('pv-mnt').textContent = m.mnt;
+    document.getElementById('pv-title').textContent = m.title;
+    document.getElementById('pv-desc').textContent = m.desc;
+
+    let count = 0;
+    lessons.forEach(function (_, i) { if (doneSet[i]) count++; });
+    const pct = Math.round((count / lessons.length) * 100);
+    document.getElementById('pv-prog-count').textContent = count + '/' + lessons.length;
+    document.getElementById('pv-prog-pct').textContent = pct + '%';
+    document.getElementById('pv-prog-bar').style.transform = 'scaleX(' + (pct / 100) + ')';
+    document.getElementById('pv-btn-label').textContent = doneSet[activeIdx] ? 'Selesai (klik untuk batal)' : 'Tandai selesai';
+
+    listEl.innerHTML = lessons.map(function (item, idx) {
+      const isCur = idx === activeIdx;
+      const isDone = !!doneSet[idx];
+      const cls = isCur ? 'current' : (isDone ? 'done' : '');
+      const ic = isDone ? '#i-check-circle' : (isCur ? '#i-play-circle' : '#i-circle');
+      return '<li><button type="button" class="' + cls + '" data-idx="' + idx + '">' +
+        '<svg class="ic"><use href="' + ic + '"/></svg>' +
+        '<span class="mono">' + item.no + '</span>' +
+        '<span>' + item.title + '</span></button></li>';
+    }).join('');
+  }
+
+  if (listEl) {
+    listEl.addEventListener('click', function (e) {
+      const btn = e.target.closest('button[data-idx]');
+      if (!btn) return;
+      activeIdx = Number(btn.dataset.idx);
+      renderPreview();
+    });
+  }
+  if (btnDone) {
+    btnDone.addEventListener('click', function () {
+      doneSet[activeIdx] = !doneSet[activeIdx];
+      renderPreview();
+    });
+  }
+  renderPreview();
+
+  // 3. Hero Glyphs Canvas (references/effects.md — code characters . : / { } < > = #)
+  const canvas = document.getElementById('glyph-canvas');
+  if (!canvas || !canvas.getContext) return;
+
+  const chars = ['.', ':', '/', '{', '}', '<', '>', '=', '#'];
+  const cell = 8;
+  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function buildAtlas(color, dpr) {
+    const a = document.createElement('canvas');
+    a.width = Math.ceil(cell * chars.length * dpr);
+    a.height = Math.ceil(cell * dpr);
+    const pen = a.getContext('2d');
+    pen.scale(dpr, dpr);
+    pen.font = '500 9px "JetBrains Mono", monospace';
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
+    pen.fillStyle = color;
+    chars.forEach(function (ch, idx) {
+      pen.fillText(ch, idx * cell + cell / 2, cell / 2 + 0.5);
+    });
+    return a;
+  }
+
+  // Draw offscreen architectural scene: angled Spreadsheet plane + elevated App Window + Deploy arc
+  function sampleScene(cols, rows) {
+    const src = document.createElement('canvas');
+    src.width = cols;
+    src.height = rows;
+    const g = src.getContext('2d', { willReadFrequently: true });
+    g.clearRect(0, 0, cols, rows);
+
+    // Subtle dot matrix grid backdrop (technical blueprint feel, no blob halo)
+    g.fillStyle = 'rgba(26, 40, 0, 1)';
+    for (let gy = 2; gy < rows - 2; gy += 3) {
+      for (let gx = 2; gx < cols - 2; gx += 3) {
+        g.fillRect(gx, gy, 1, 1);
+      }
+    }
+
+    // Layer 1: Angled Spreadsheet base (back-left, slate tint -> low green)
+    g.save();
+    g.translate(cols * 0.36, rows * 0.62);
+    g.rotate(-0.22);
+    const shGrad = g.createLinearGradient(-cols * 0.24, -rows * 0.2, cols * 0.24, rows * 0.2);
+    shGrad.addColorStop(0, 'rgba(150, 40, 0, 1)');
+    shGrad.addColorStop(1, 'rgba(90, 20, 0, 1)');
+    g.fillStyle = shGrad;
+    g.fillRect(-cols * 0.25, -rows * 0.22, cols * 0.50, rows * 0.44);
+    // Grid lines carved inside sheet
+    g.fillStyle = 'rgba(205, 60, 0, 1)';
+    for (let r = -2; r <= 2; r++) {
+      g.fillRect(-cols * 0.22, r * rows * 0.075, cols * 0.44, Math.max(1, rows * 0.018));
+    }
+    g.restore();
+
+    // Layer 2: Elevated App / Code Window (front-right, rich teal -> high green)
+    g.save();
+    g.translate(cols * 0.58, rows * 0.46);
+    g.rotate(-0.14);
+    const winGrad = g.createLinearGradient(-cols * 0.24, -rows * 0.26, cols * 0.24, rows * 0.28);
+    winGrad.addColorStop(0, 'rgba(245, 255, 0, 1)');
+    winGrad.addColorStop(0.55, 'rgba(195, 240, 0, 1)');
+    winGrad.addColorStop(1, 'rgba(130, 190, 0, 1)');
+    g.fillStyle = winGrad;
+    g.fillRect(-cols * 0.26, -rows * 0.27, cols * 0.52, rows * 0.54);
+
+    // Window top header bar (darkest contrast)
+    g.fillStyle = 'rgba(255, 255, 0, 1)';
+    g.fillRect(-cols * 0.26, -rows * 0.27, cols * 0.52, rows * 0.08);
+
+    // Code block bars inside window
+    g.fillStyle = 'rgba(60, 140, 0, 1)';
+    g.fillRect(-cols * 0.20, -rows * 0.12, cols * 0.24, rows * 0.05);
+    g.fillRect(-cols * 0.20, -rows * 0.03, cols * 0.36, rows * 0.05);
+    g.fillRect(-cols * 0.14, rows * 0.06, cols * 0.28, rows * 0.05);
+    g.fillRect(-cols * 0.20, rows * 0.15, cols * 0.18, rows * 0.05);
+    g.restore();
+
+    // Layer 3: Rising deploy arc connecting Sheets -> App Window
+    g.strokeStyle = 'rgba(210, 255, 0, 1)';
+    g.lineWidth = Math.max(2, cols * 0.04);
+    g.beginPath();
+    g.arc(cols * 0.46, rows * 0.54, cols * 0.33, Math.PI * 1.08, Math.PI * 1.88);
+    g.stroke();
+
+    const data = g.getImageData(0, 0, cols, rows).data;
+    const cells = [];
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const i = (y * cols + x) * 4;
+        const density = data[i] / 255;
+        const tealMix = data[i + 1] / 255;
+        if (density < 0.08) continue;
+        // Pick palette tone: 0 = deep teal, 1 = dark slate, 2 = muted slate-teal
+        const tone = tealMix > 0.62 ? 0 : (density > 0.46 ? 1 : 2);
+        cells.push({
+          x: x, y: y,
+          density: density,
+          tone: tone,
+          seed: ((x * 73 + y * 137) % 997) / 997
+        });
+      }
+    }
+    return cells;
+  }
+
+  let cells = [];
+  let atlases = [];
+  let dpr = 1;
+  let visible = true;
+  let rafId = 0;
+  let lastTs = 0;
+  let step = 0;
+
+  function setup() {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(rect.width * dpr);
+    canvas.height = Math.floor(rect.height * dpr);
+    const cols = Math.floor(rect.width / cell);
+    const rows = Math.floor(rect.height / cell);
+    atlases = [
+      buildAtlas('#0F766E', dpr),
+      buildAtlas('#1E293B', dpr),
+      buildAtlas('#94A3B8', dpr)
+    ];
+    cells = sampleScene(cols, rows);
+    draw(0);
+  }
+
+  function draw(tick) {
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const cPx = Math.ceil(cell * dpr);
+    for (let i = 0; i < cells.length; i++) {
+      const c = cells[i];
+      const wave = Math.sin(c.seed * 62.8 + tick * 0.45);
+      const jitter = (!reducedMotion && wave > 0.90) ? 1 : 0;
+      const idx = Math.min(chars.length - 1, Math.max(0, Math.floor(c.density * (chars.length - 1)) + jitter));
+      ctx.drawImage(atlases[c.tone], idx * cPx, 0, cPx, cPx, c.x * cPx, c.y * cPx, cPx, cPx);
+    }
+  }
+
+  function loop(now) {
+    rafId = requestAnimationFrame(loop);
+    if (!visible || now - lastTs < 125) return; // 8 fps
+    lastTs = now;
+    draw(++step);
+  }
+
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) {
+      visible = entries[0] ? entries[0].isIntersecting : true;
+    }).observe(canvas);
+  }
+
+  let resizeTimer;
+  window.addEventListener('resize', function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(setup, 150);
+  });
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () {
+      setup();
+      if (!reducedMotion) rafId = requestAnimationFrame(loop);
+    });
+  } else {
+    setup();
+    if (!reducedMotion) rafId = requestAnimationFrame(loop);
+  }
+})();
+</script>
+</body>
+</html>
